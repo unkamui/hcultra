@@ -176,6 +176,7 @@ return function(services, config, env)
     HD.RequireLoadedMarker = localPlayer.Character ~= nil and localPlayer.Character:FindFirstChild("FULLY_LOADED_CHAR") ~= nil
     HD.Strafe = {TargetMode = "Selected player", SelectedUserId = 0, EngagedUserId = 0}
     HD.Aura = {TargetMode = "Selected player", SelectedUserId = 0}
+    HD.PlayerRecords = {}
     HD.StrafeEpoch, HD.SelfConnections = 0, {}
     env.AmmoIndicatorConfig = {Enabled = true, Position = "Screen Bottom"}
     HD.KeyBindings = {}
@@ -445,11 +446,42 @@ return function(services, config, env)
         return selected, selectedPart
     end
 
-    function HD:PlayerLabels()
-        local labels = {}
+    function HD:RememberPlayer(player)
+        if not player or player == localPlayer then return nil end
+        local record = self.PlayerRecords[player.UserId] or {UserId = player.UserId}
+        record.Name, record.DisplayName = player.Name, player.DisplayName
+        self.PlayerRecords[player.UserId] = record
+        return record
+    end
+
+    function HD:SelectionIdFromLabel(value)
+        if type(value) ~= "string" or value == "None" then return 0 end
+        local name = value:match("@([^%)]+)") or value
+        for _, player in ipairs(players:GetPlayers()) do
+            if player ~= localPlayer and not self.Removing[player] and player.Name == name then
+                self:RememberPlayer(player)
+                return player.UserId
+            end
+        end
+        for userId, record in pairs(self.PlayerRecords) do if record.Name == name then return userId end end
+        local numeric = tonumber(value:match("^User #(%d+)"))
+        if numeric and self.ForceHitSelectedIds and self.ForceHitSelectedIds[numeric] then return numeric end
+        return 0
+    end
+
+    function HD:PlayerLabels(state)
+        local labels, included = {}, {}
         for _, player in ipairs(players:GetPlayers()) do
             if player ~= localPlayer and not self.Removing[player] then
                 table.insert(labels, player.DisplayName .. " (@" .. player.Name .. ")")
+                included[player.UserId] = true
+            end
+        end
+        if state == self.Strafe then
+            local desired = table.clone(self.ForceHitSelectedIds or {})
+            if state.SelectedUserId > 0 then desired[state.SelectedUserId] = true end
+            for userId, selected in pairs(desired) do
+                if selected and not included[userId] then table.insert(labels, self:LabelFor(userId)) end
             end
         end
         table.sort(labels, function(a, b) return a:lower() < b:lower() end)
@@ -459,8 +491,14 @@ return function(services, config, env)
 
     function HD:LabelFor(userId)
         for _, player in ipairs(players:GetPlayers()) do
-            if player.UserId == userId and not self.Removing[player] then return player.DisplayName .. " (@" .. player.Name .. ")" end
+            if player.UserId == userId and not self.Removing[player] then
+                self:RememberPlayer(player)
+                return player.DisplayName .. " (@" .. player.Name .. ")"
+            end
         end
+        local record = self.PlayerRecords[userId]
+        if record then return record.DisplayName .. " (@" .. record.Name .. ") [offline]" end
+        if userId and userId > 0 and self.ForceHitSelectedIds and self.ForceHitSelectedIds[userId] then return "User #" .. userId .. " [offline]" end
         return "None"
     end
 
@@ -480,25 +518,25 @@ return function(services, config, env)
         controls.Mode = section:AddLabel("target mode"):AddDropdown({
             Default = state.TargetMode, Values = {"Selected player", "Closest to mouse"}, Flag = prefix .. "_TargetMode", Size = 145,
             Callback = function(value)
-                if state == self.Strafe then self:CancelRotation(); self:CancelAutoVoid() end
                 if value ~= "Selected player" and value ~= "Closest to mouse" then return end
+                if value == state.TargetMode then return end
+                if state == self.Strafe and not (self.Rotation and self.Rotation.Internal) then self:CancelRotation(); self:CancelAutoVoid() end
                 state.TargetMode = value
                 self:ClearCurrent(state)
                 if state == self.Strafe and value == "Selected player" then self:SyncForceHitSelection(true) end
             end,
         })
         controls.Player = section:AddLabel("select player"):AddDropdown({
-            Default = "None", Values = self:PlayerLabels(), Save = false, Size = 145, ToggleSelected = true, ClearValue = "None",
+            Default = "None", Values = self:PlayerLabels(state), Save = false, Size = 145, ToggleSelected = true, ClearValue = "None",
             Callback = function(value, reason)
                 if state == self.Strafe and reason ~= "rotation" and reason ~= "inherit" and reason ~= "refresh" then self:CancelRotation(); self:CancelAutoVoid() end
                 local previousUserId = state.SelectedUserId
-                state.SelectedUserId = 0
-                local name = type(value) == "string" and value:match("@([^%)]+)")
-                if name then
-                    for _, player in ipairs(players:GetPlayers()) do
-                        if player.Name == name and player ~= localPlayer and not self.Removing[player] then state.SelectedUserId = player.UserId; break end
-                    end
+                local nextUserId = self:SelectionIdFromLabel(value)
+                if state == self.Strafe and reason == "refresh" and previousUserId > 0 and nextUserId ~= previousUserId then
+                    if controls.Player then controls.Player:SetValue(self:LabelFor(previousUserId), "refresh") end
+                    return
                 end
+                state.SelectedUserId = nextUserId
                 if previousUserId ~= state.SelectedUserId then self:ClearCurrent(state) end
                 if reason == "rotation" then state.SelectionSource = "rotation"
                 elseif reason == "inherit" then state.SelectionSource = "forcehit"
@@ -514,9 +552,8 @@ return function(services, config, env)
 
     function HD:RefreshPlayers()
         if not self.Running then return end
-        local labels = self:PlayerLabels()
         for _, controls in pairs(self.UI) do
-            controls.Player:SetValues(labels, self:LabelFor(controls.State.SelectedUserId))
+            controls.Player:SetValues(self:PlayerLabels(controls.State), self:LabelFor(controls.State.SelectedUserId))
         end
         if self.Extras then self.Extras:RefreshPlayers() end
     end
@@ -575,17 +612,23 @@ return function(services, config, env)
 
     function HD:ForceHitSelectionKey()
         local settings, ids, membership = config.ForceHit, {}, {}
-        for _, player in ipairs(settings.TargetQueue or {}) do
-            if player and player ~= localPlayer and player.Parent == players and not self.Removing[player] and not membership[player.UserId] then
-                membership[player.UserId] = true
-                table.insert(ids, player.UserId)
+        if self.ForceHitSelectedIds then
+            for userId, selected in pairs(self.ForceHitSelectedIds) do
+                if selected then membership[userId] = true; table.insert(ids, userId) end
+            end
+        else
+            for _, player in ipairs(settings.TargetQueue or {}) do
+                if player and player ~= localPlayer and player.Parent == players and not self.Removing[player] and not membership[player.UserId] then
+                    membership[player.UserId] = true
+                    table.insert(ids, player.UserId)
+                end
             end
         end
         table.sort(ids)
         local values = {}
         for _, userId in ipairs(ids) do table.insert(values, tostring(userId)) end
         local current = settings.Target
-        return table.concat(values, ","), current and membership[current.UserId] and current or nil
+        return table.concat(values, ","), current and membership[current.UserId] and self:PlayerById(current.UserId) == current and current or nil
     end
 
     function HD:SyncForceHitSelection(force)
@@ -607,25 +650,31 @@ return function(services, config, env)
         end
     end
 
-    function HD:SetForceHitSelection(selection, reason)
-        if reason == "refresh" and self.ForceHitSelectedIds then return end
-        local settings, queue, membership = config.ForceHit, {}, {}
-        local names = {}
+    function HD:IsForceHitSelected(userId)
+        if self.ForceHitSelectedIds then return self.ForceHitSelectedIds[userId] == true end
+        for _, player in ipairs(config.ForceHit.TargetQueue or {}) do if player.UserId == userId then return true end end
+        return false
+    end
+
+    function HD:HasForceHitSelections()
+        if self.ForceHitSelectedIds then return next(self.ForceHitSelectedIds) ~= nil end
+        return #(config.ForceHit.TargetQueue or {}) > 0
+    end
+
+    function HD:ReconcileForceHitPlayers(notify)
+        if not self.ForceHitSelectedIds then return end
+        local settings, queue, online = config.ForceHit, {}, {}
         for _, player in ipairs(players:GetPlayers()) do
-            if player ~= localPlayer and not self.Removing[player] then names[player.Name] = player end
-        end
-        for label, selected in pairs(type(selection) == "table" and selection or {}) do
-            if selected then
-                local name = type(label) == "string" and (label:match("@([^%)]+)") or label)
-                local player = names[name]
-                if player and not membership[player.UserId] then membership[player.UserId] = true; table.insert(queue, player) end
+            if player ~= localPlayer and not self.Removing[player] and self.ForceHitSelectedIds[player.UserId] then
+                self:RememberPlayer(player)
+                online[player.UserId] = player
+                table.insert(queue, player)
             end
         end
-        self.ForceHitSelectedIds = membership
         table.sort(queue, function(a, b) return a.UserId < b.UserId end)
         local previous = settings.Target
         settings.TargetQueue, settings.Target = queue, nil
-        if previous and membership[previous.UserId] then settings.Target = previous end
+        if previous then settings.Target = online[previous.UserId] end
         if not settings.Target then
             for _, player in ipairs(queue) do
                 if self:HealthState(player.Character) == "Alive" then settings.Target = player; break end
@@ -635,49 +684,88 @@ return function(services, config, env)
             if env.TargetLine then env.TargetLine.Visible = false end
             if env.TargetLineOutline then env.TargetLineOutline.Visible = false end
         end
-        if (self.Strafe.SelectionSource == "forcehit" or self.Strafe.SelectionSource == "rotation") and not membership[self.Strafe.SelectedUserId] then
+        if (self.Strafe.SelectionSource == "forcehit" or self.Strafe.SelectionSource == "rotation") and not self:IsForceHitSelected(self.Strafe.SelectedUserId) then
             local controls = self.UI.HD_Strafe
             if controls then controls.Player:SetValue("None", "inherit")
             else self.Strafe.SelectedUserId = 0; self:ClearCurrent(self.Strafe) end
         end
-        if self.Rotation and self.Rotation.Enabled then self.Rotation:OnSelectionChanged()
-        else self:SyncForceHitSelection(true) end
-        if #queue == 0 and self.AutoVoid then self:CancelAutoVoid() end
+        if notify then
+            if self.Rotation and self.Rotation.Enabled then self.Rotation:OnSelectionChanged()
+            else self:SyncForceHitSelection(true) end
+        end
+    end
+
+    function HD:SetForceHitSelection(selection, reason)
+        if reason == "refresh" and self.ForceHitSelectedIds then return end
+        local membership = {}
+        for label, selected in pairs(type(selection) == "table" and selection or {}) do
+            if selected then
+                local userId = self:SelectionIdFromLabel(label)
+                if userId > 0 then membership[userId] = true end
+            end
+        end
+        self.ForceHitSelectedIds = membership
+        self:ReconcileForceHitPlayers(true)
     end
 
     function HD:RefreshForceHitPlayers()
-        local labels, selected = {}, {}
+        if not self.ForceHitSelectedIds then
+            self.ForceHitSelectedIds = {}
+            for _, player in ipairs(config.ForceHit.TargetQueue or {}) do
+                self:RememberPlayer(player); self.ForceHitSelectedIds[player.UserId] = true
+            end
+        end
+        local labels, selected, included = {}, {}, {}
         for _, player in ipairs(players:GetPlayers()) do
             if player ~= localPlayer and not self.Removing[player] then
                 local label = player.DisplayName .. " (@" .. player.Name .. ")"
                 table.insert(labels, label)
-                if self.ForceHitSelectedIds and self.ForceHitSelectedIds[player.UserId] then selected[label] = true end
+                included[player.UserId] = true
+                if self.ForceHitSelectedIds[player.UserId] then self:RememberPlayer(player); selected[label] = true end
+            end
+        end
+        for userId, wanted in pairs(self.ForceHitSelectedIds) do
+            if wanted and not included[userId] then
+                local label = self:LabelFor(userId)
+                table.insert(labels, label); selected[label] = true
             end
         end
         table.sort(labels, function(a,b) return a:lower() < b:lower() end)
-        if not self.ForceHitSelectedIds then
-            for _, player in ipairs(config.ForceHit.TargetQueue or {}) do selected[self:LabelFor(player.UserId)] = true end
-        end
         local dropdown = env.fh_players_dropdown
         if dropdown then dropdown:SetValues(labels, selected) end
-        self:SetForceHitSelection(selected)
+        self:ReconcileForceHitPlayers(true)
     end
 
     function HD:GetLegitTarget()
-        if not config.Legit or self.CustomModeActive or self.Spectating or self:IsTyping() or not self:OwnRoot() then return nil end
+        if not config.Legit or self.CustomModeActive or self.Spectating or self.RecoveryActive or (self.AutoVoid and self.AutoVoid.Active) or self:IsTyping() or not self:OwnRoot() then return nil end
         local camera = services.Workspace.CurrentCamera
         if not camera then return nil end
         local mouse = input:GetMouseLocation()
-        local best, selected = math.max(0, tonumber(config.Legit.FovRadius) or 100), nil
+        local radius = math.max(0, tonumber(config.Legit.FovRadius) or 100)
+        local best, selected, selectedPart, retained, retainedPart, retainedDistance = radius, nil, nil, nil, nil, nil
+        local settings = table.clone(config.Legit)
+        local names = {settings.HitPart or "Head"}
+        if settings.SilentAimEnabled and settings.SilentBodyFallback ~= false then
+            for _, name in ipairs({"Head","UpperTorso","HumanoidRootPart","LowerTorso"}) do if not table.find(names,name) then table.insert(names,name) end end
+        end
         for _, player in ipairs(players:GetPlayers()) do
-            local part = self:Eligible(player, config.Legit, "legit")
-            if part then
-                local point, visible = camera:WorldToScreenPoint(part.Position)
-                local distance = (Vector2.new(point.X,point.Y) - mouse).Magnitude
-                if visible and point.Z > 0 and distance <= best then best, selected = distance, player end
+            for _, name in ipairs(names) do
+                settings.HitPart = name
+                local part = self:Eligible(player, settings, "legit")
+                if part and part.Name == name then
+                    local point, visible = camera:WorldToScreenPoint(part.Position)
+                    local distance = (Vector2.new(point.X,point.Y)-mouse).Magnitude
+                    if visible and point.Z > 0 and distance <= radius then
+                        if distance <= best then best, selected, selectedPart = distance, player, part end
+                        if player.UserId == self.LegitLastUserId then retained, retainedPart, retainedDistance = player, part, distance end
+                        break
+                    end
+                end
             end
         end
-        return selected
+        if retained and retainedDistance <= best+12 then selected, selectedPart = retained, retainedPart end
+        self.LegitLastUserId = selected and selected.UserId or nil
+        return selected, selectedPart
     end
 
     function HD:CancelRotation()
@@ -685,7 +773,10 @@ return function(services, config, env)
     end
 
     function HD:CancelAutoVoid()
-        if self.AutoVoid then self.AutoVoid:Cancel(true) end
+        if self.AutoVoid then
+            if self.Running and self.AutoVoid.Enabled and not self.RecoveryActive then self.AutoVoid:Park(os.clock())
+            elseif not self.RecoveryActive then self.AutoVoid:Cancel(true) end
+        end
     end
 
     function HD:IsStrafeEnabled()
@@ -736,7 +827,7 @@ return function(services, config, env)
     end
 
     function HD:TryReturn()
-        if self.AutoVoid and self.AutoVoid.Active then return nil end
+        if self.RecoveryActive or (self.AutoVoid and self.AutoVoid.Active) then return nil end
         local pending = self.Resume
         if not pending then return nil end
         if not self.Running or env.Unloaded or pending.Epoch ~= self.StrafeEpoch or not self:WantsStrafe() then self.Resume = nil; return nil end
@@ -768,7 +859,7 @@ return function(services, config, env)
     end
 
     function HD:GetStrafeTarget()
-        if self.AutoVoid and self.AutoVoid.Active then return nil end
+        if self.RecoveryActive or (self.AutoVoid and self.AutoVoid.Active) then return nil end
         if not self.Running or env.Unloaded or not self:IsStrafeEnabled() then return nil end
         if self.Strafe.EngagedUserId > 0 and (self.Strafe.LockMode ~= self.Strafe.TargetMode
             or (self.Strafe.TargetMode == "Selected player" and self.Strafe.SelectedUserId ~= self.Strafe.EngagedUserId)) then
@@ -834,7 +925,7 @@ return function(services, config, env)
 
     function HD:StepStomp()
         if not self.Running or env.Unloaded or not env.stompTargetEnabled or self:IsTyping() or not self:OwnRoot()
-            or (self.AutoVoid and self.AutoVoid.Active) then
+            or self.RecoveryActive or (self.AutoVoid and self.AutoVoid.Active) then
             self:RestoreStompPosition()
             return
         end
@@ -901,11 +992,13 @@ return function(services, config, env)
 
     function HD:Tick(now)
         if not self.Running or env.Unloaded then self:Destroy(); return end
+        if self.AutoEat then self.AutoEat:Prepare(now) end
         if self.Extras then self.Extras:Step(now) end
         if self.MenuInput then self.MenuInput:Step() end
         if self.LegitSilent then self.LegitSilent:Step(now) end
         if self.Rotation then self.Rotation:Step() end
         self:UpdateAmmo()
+        if self.AutoEat and self.AutoEat:Step(now) then return end
         if self.AutoVoid and self.AutoVoid:Step(now) then return end
         self:StepAura(now)
         local settings = config.ForceHit
@@ -924,14 +1017,21 @@ return function(services, config, env)
     function HD:Start()
         if self.Started then return end
         self.Started = true
-        table.insert(self.Connections, players.PlayerAdded:Connect(function(player) self.Removing[player] = nil; self:RefreshPlayers() end))
+        table.insert(self.Connections, players.PlayerAdded:Connect(function(player)
+            self.Removing[player] = nil
+            if self.PlayerRecords[player.UserId] or self:IsForceHitSelected(player.UserId) or self.Strafe.SelectedUserId == player.UserId then self:RememberPlayer(player) end
+            self:RefreshForceHitPlayers()
+            self:RefreshPlayers()
+        end))
         table.insert(self.Connections, players.PlayerRemoving:Connect(function(player)
+            if self:IsForceHitSelected(player.UserId) or self.Strafe.SelectedUserId == player.UserId then self:RememberPlayer(player) end
             self.Removing[player] = true
             for _, state in ipairs({self.Strafe, self.Aura}) do
-                if state.SelectedUserId == player.UserId then state.SelectedUserId = 0 end
+                if state == self.Aura and state.SelectedUserId == player.UserId then state.SelectedUserId = 0 end
                 if state.CurrentTarget == player then self:ClearCurrent(state) end
             end
             if self.Strafe.EngagedUserId == player.UserId then self:ClearCurrent(self.Strafe) end
+            self:RefreshForceHitPlayers()
             self:RefreshPlayers()
         end))
         table.insert(self.Connections, localPlayer.CharacterRemoving:Connect(function()
@@ -954,6 +1054,7 @@ return function(services, config, env)
 
     function HD:Destroy()
         self.Running = false
+        if self.AutoEat then self.AutoEat:Destroy() end
         if self.Rotation then self.Rotation:Destroy() end
         if self.AutoVoid then self.AutoVoid:Destroy() end
         if self.LegitSilent then self.LegitSilent:Destroy() end
@@ -1149,7 +1250,7 @@ local RunService: RunService = cloneref(game:GetService('RunService'));
 local Players: Players = cloneref(game:GetService('Players'));
 local HttpService: HttpService = cloneref(game:GetService('HttpService'));
 local LocalPlayer: Player = Players.LocalPlayer;
-local CoreGui: PlayerGui = (gethui and gethui()) or (get_hidden_gui and get_hidden_gui()) or cloneref(game:FindFirstChild('CoreGui')) or cloneref(LocalPlayer.PlayerGui);
+local CoreGui: PlayerGui = cloneref(LocalPlayer:FindFirstChildOfClass('PlayerGui') or LocalPlayer:WaitForChild('PlayerGui'));
 local Mouse: Mouse = LocalPlayer:GetMouse();
 local CurrentCamera: Camera = cloneref(workspace.CurrentCamera);
 local ProtectGui = protect_gui or protectgui or (syn and syn.protect_gui) or function(s) return s; end;
@@ -8602,7 +8703,7 @@ X[360].getPlayerFromLabel=X[6]
 Config.GetClosestLegitTarget=function() return HoodTargeting:GetLegitTarget() end
 Config.UpdateLegitAimbot=function()local S={}
     Config.Camera = workspace.CurrentCamera
-    if not Config.Camera or HoodTargeting.CustomModeActive or HoodTargeting.Spectating or HoodTargeting:IsTyping() then CurrentLegitTarget = nil;Config.FovCircle.Visible = false;return end
+    if not Config.Camera or HoodTargeting.RecoveryActive or HoodTargeting.CustomModeActive or HoodTargeting.Spectating or HoodTargeting:IsTyping() then CurrentLegitTarget = nil;Config.FovCircle.Visible = false;return end
     Config.FovCircle.Visible = Config.Legit.FovVisible
     Config.FovCircle.Radius = Config.Legit.FovRadius
     Config.FovCircle.Color = Config.Legit.FovColor
@@ -12169,7 +12270,7 @@ end
 X[106].Heartbeat:Connect(X[23])
 getgenv().FH_Index=getgenv().FH_Index or 19
 Config.FH_Fire=function(S, overrideSettings)
-    if HoodTargeting.CustomModeActive or (HoodTargeting.AutoVoid and HoodTargeting.AutoVoid.Active) then return end
+    if HoodTargeting.RecoveryActive or HoodTargeting.CustomModeActive or (HoodTargeting.AutoVoid and HoodTargeting.AutoVoid.Active) then return end
     if HoodTargeting.Rotation and not HoodTargeting.Rotation:AllowsFire(S, overrideSettings) then return end
 local w=15321989
     local P=w
@@ -14224,7 +14325,7 @@ task.spawn(function()local S={}
     while true do local w,P=task.wait,getgenv
         if not w(P().autoGrabCooldown or 1)then break
         end
-        if not(getgenv().autoGrabEnabled and Config.ForceHit.Target and Config.ForceHit.Target~=getgenv().LocalPlayer)then continue
+        if not(getgenv().autoGrabEnabled and not HoodTargeting.RecoveryActive and Config.ForceHit.Target and Config.ForceHit.Target~=getgenv().LocalPlayer)then continue
         end
         w=Config.ForceHit.Target.Character
         P=w and w:FindFirstChild("BodyEffects")
@@ -14262,7 +14363,8 @@ task.spawn(function()local S={}
 end)
 X[111]=task
 X[22]=function()local S={}
-    while task.wait()do if not getgenv().stompGlueTargetEnabled then continue
+    while task.wait()do
+        if HoodTargeting.RecoveryActive then continue end if not getgenv().stompGlueTargetEnabled then continue
         end
         local w
         for P,a in pairs(getgenv().target_players)do P=getgenv().Players:FindFirstChild(a)
@@ -16248,7 +16350,7 @@ task.spawn(function()local S=233153107
     end
     while true do H=Config.Misc and Config.Misc.AutoBuyInterval or 3
         task.wait(H)
-        a=Config.Misc and Config.Misc.AutoBuyFood
+        a=Config.Misc and Config.Misc.AutoBuyFood and not HoodTargeting.RecoveryActive
         if a then local a=69010644
             S=a
             E=nil
@@ -16288,7 +16390,7 @@ task.spawn(function()local S,w=227334080,{}
     end
     local H=false
     while true do task.wait(0.1)
-        S=Config.Misc.AutoEat and not H
+        S=Config.Misc.AutoEat and not H and not HoodTargeting.RecoveryActive
         if S then local S=314161968
             a=S
             P=nil
@@ -19528,11 +19630,7 @@ task.wait(1)
 X[22]=getgenv
 S=X[22]().Players
 j=function(P)local Y={}
-    for C=#Config.ForceHit.TargetQueue,1,-1 do if Config.ForceHit.TargetQueue[C]==P then table.remove(Config.ForceHit.TargetQueue,C)
-        end
-    end
-    if Config.ForceHit.Target==P then         Config.ForceHit.Target = nil
-    end
+    HoodTargeting:ReconcileForceHitPlayers(false)
     for Y=#getgenv().target_players,1,-1 do if getgenv().target_players[Y]==P.Name then table.remove(getgenv().target_players,Y)
         end
     end
@@ -22294,7 +22392,7 @@ return function(ctx)
     local Config = {
         Enabled = false, AutoShoot = true, AutoReload = true,
         ReloadGrace = 0.18, HitPartName = "Head", MaxDistance = 400,
-        PredictionStrength = 0, RequireLineOfSight = true, ScanInterval = 0.03,
+        PredictionStrength = 0, PredictionMode = "Manual", RequireLineOfSight = true, ScanInterval = 0.03,
         OptimizeShotgun = true, BodyFallback = true, SelectionRadius = 220,
         MaxRuntimeSeconds = 0, MaxShots = 0,
     }
@@ -22311,6 +22409,8 @@ return function(ctx)
     local originalAim, originalFire, aimInstalled, fireInstalled
     local hook, closure
     local nextScan, nextShot, nextReload, started = 0, 0, 0, 0
+    local shotContexts = setmetatable({}, {__mode = "k"})
+    local hookEpoch = 0
 
     local function api(name)
         local value = ctx[name] or env[name]
@@ -22449,9 +22549,11 @@ return function(ctx)
     end
 
     local function chooseTarget(tool)
+        local preferredPart
         if ctx.TargetProvider then
-            local player = ctx.TargetProvider()
+            local player, part = ctx.TargetProvider()
             State.SelectedPlayer, State.SelectedUserId = player, player and player.UserId or 0
+            preferredPart = part
         end
         local player = State.SelectedPlayer
         if not player or player.Parent ~= Players or not alive(player) then return nil end
@@ -22461,6 +22563,7 @@ return function(ctx)
         if not origin then return nil end
         local range = math.min(tonumber(Config.MaxDistance) or 400, tonumber(mainModule.GUN_RANGE) or tonumber(Config.MaxDistance) or 400)
         local params, parts = rayParams(), {}
+        if preferredPart and preferredPart:IsA("BasePart") and preferredPart.Parent == character then table.insert(parts, preferredPart) end
         local names = Config.BodyFallback
             and {Config.HitPartName, "Head", "UpperTorso", "HumanoidRootPart", "LowerTorso"} or {Config.HitPartName}
         for _, name in ipairs(names) do
@@ -22469,7 +22572,7 @@ return function(ctx)
         end
         for _, part in ipairs(parts) do
             local direction = part.Position - origin
-            if direction.Magnitude <= range then
+            if direction.Magnitude <= range and (not ctx.ValidatePart or ctx.ValidatePart(player, part)) then
                 local hit = Config.RequireLineOfSight and World:Raycast(origin, direction * 1.002, params)
                 if not hit or hit.Instance:IsDescendantOf(character) then return {Player = player, Part = part} end
             end
@@ -22492,6 +22595,8 @@ return function(ctx)
         local headDamage = tonumber(data.headshot_damage) or bodyDamage
         local bestAim, bestScore, bestHits = direct, -1, 0
         local function evaluate(aim)
+            if ctx.ValidateAimPoint and not ctx.ValidateAimPoint(target.Player, aim, target.Part) then return -1, 0 end
+            if (aim - origin).Magnitude > math.min(tonumber(Config.MaxDistance) or 400, tonumber(mainModule.GUN_RANGE) or 400) then return -1, 0 end
             local score, hits = 0, 0
             for _, direction in ipairs(mainModule.getGunPellets(origin, aim, true)) do
                 local hit = World:Raycast(origin, direction * mainModule.GUN_RANGE, params)
@@ -22533,6 +22638,7 @@ return function(ctx)
     end
 
     local function restoreHooks()
+        hookEpoch += 1
         local errors = {}
         Config.Enabled, State.Target = false, nil
         if fireInstalled then
@@ -22573,15 +22679,39 @@ return function(ctx)
             and type(mainModule.getGunMuzzle) == "function" and type(mainModule.getGunPellets) == "function",
             "Native controller resolver returned an incompatible controller")
         State.Controller, State.LastIndex = controller, tonumber(gunState.INDEX) or 0
+        hookEpoch += 1
         local aimReplacement = closure(function(...)
             local target, tool = State.Target, equippedGun()
+            if ctx.LiveAim and State.Running and Config.Enabled and tool and not inputBlocked() and alive(LP) then
+                local scope = shotContexts[coroutine.running()]
+                if scope and (scope.Epoch ~= hookEpoch or not scope.Player) then
+                    if originalAim then return originalAim(...) end
+                    return
+                end
+                local ok, current = pcall(function()
+                    local candidate = chooseTarget(tool)
+                    if scope and candidate and (candidate.Player ~= scope.Player or candidate.Player.Character ~= scope.Character) then return nil end
+                    -- Preview reads stay light. The native fire's actual aim read
+                    -- alone searches its real pellet pattern using current parts.
+                    if scope and candidate then return planShot(tool, candidate) end
+                    return candidate
+                end)
+                if not ok then State.LastError = tostring(current); target = nil
+                else target = current end
+                State.Target = target
+            end
             if State.Running and Config.Enabled and not inputBlocked() and tool and target
                 and target.Player == State.SelectedPlayer and target.Part.Parent == target.Player.Character
                 and alive(LP) and alive(target.Player) and canDamage(target.Player.Character, tool) then
                 local root = target.Player.Character:FindFirstChild("HumanoidRootPart")
                 local velocity = root and root.AssemblyLinearVelocity or Vector3.zero
-                return target.Part.Position + (target.AimOffset or Vector3.zero)
-                    + velocity * (tonumber(Config.PredictionStrength) or 0), target.Part
+                local lead = Config.PredictionMode == "Hitscan" and 0 or (tonumber(Config.PredictionStrength) or 0)
+                local point = target.Part.Position + (target.AimOffset or Vector3.zero) + velocity * lead
+                if not ctx.ValidateAimPoint or ctx.ValidateAimPoint(target.Player, point, target.Part) then
+                    State.LastAim = {Player = target.Player, Part = target.Part, Point = point, LeadSeconds = lead, Mode = Config.PredictionMode}
+                    return point, target.Part
+                end
+                State.LastAim = nil
             end
             if originalAim then return originalAim(...) end
         end)
@@ -22592,21 +22722,32 @@ return function(ctx)
         end
         originalAim, aimInstalled = result, true
         local fireReplacement = closure(function(tool, ...)
+            local shotTarget
             if State.Running and Config.Enabled then
                 State.Target = nil
                 if inputBlocked() or not alive(LP) or tool ~= equippedGun() then return end
                 local valid, target = pcall(function()
                     local candidate = chooseTarget(tool)
-                    return candidate and planShot(tool, candidate)
+                    return ctx.LiveAim and candidate or (candidate and planShot(tool, candidate))
                 end)
                 if not valid then State.LastError = tostring(target); State.Status = "Target planning error"; return end
                 if not target or target.Player ~= State.SelectedPlayer then
-                    if ctx.PassThroughNoTarget and originalFire then return originalFire(tool, ...) end
-                    return
+                    if not ctx.PassThroughNoTarget then return end
+                else
+                    State.Target, shotTarget = target, target
                 end
-                State.Target = target
             end
-            if originalFire then return originalFire(tool, ...) end
+            if originalFire then
+                if not ctx.LiveAim then return originalFire(tool, ...) end
+                local thread = coroutine.running()
+                local previous = shotContexts[thread]
+                shotContexts[thread] = {Player = shotTarget and shotTarget.Player,
+                    Character = shotTarget and shotTarget.Player.Character, Epoch = hookEpoch}
+                local result = table.pack(pcall(originalFire, tool, ...))
+                shotContexts[thread] = previous
+                if not result[1] then error(result[2], 0) end
+                return table.unpack(result, 2, result.n)
+            end
         end)
         ok, result = pcall(hook, fireFunction, fireReplacement)
         if not ok or type(result) ~= "function" then
@@ -22905,6 +23046,7 @@ return function(ctx)
     function State:Step(now)
         if not self.Running or busy then return end
         if not self.Config.Enabled then self.Status = "Disabled"; resetAttempt(); return end
+        if controller and controller.RecoveryActive then self.Status = "Paused for food recovery"; return end
         local name = normalizedName(self.Config.GunName)
         if not name or name == "None" then self.Status = "Select a gun"; resetAttempt(); return end
         if excludedName(name) then self.Status = "Selected tool is not a supported gun"; resetAttempt(); return end
@@ -22990,9 +23132,18 @@ return function(ctx)
 
     function State:Roster()
         local queue, seen = {}, {}
-        for _, player in ipairs(settings.TargetQueue or {}) do
-            if player and not seen[player.UserId] and HD:PlayerById(player.UserId) == player then
-                seen[player.UserId] = true; table.insert(queue, player)
+        if HD.ForceHitSelectedIds then
+            for userId, selected in pairs(HD.ForceHitSelectedIds) do
+                local player = selected and HD:PlayerById(userId)
+                if player then seen[userId] = true; table.insert(queue, player) end
+            end
+            -- The legacy queue is an online projection, never selection intent.
+            settings.TargetQueue = queue
+        else
+            for _, player in ipairs(settings.TargetQueue or {}) do
+                if player and not seen[player.UserId] and HD:PlayerById(player.UserId) == player then
+                    seen[player.UserId] = true; table.insert(queue, player)
+                end
             end
         end
         table.sort(queue, function(a, b)
@@ -23004,8 +23155,7 @@ return function(ctx)
 
     function State:IsSelected(player)
         if not player then return false end
-        for _, selected in ipairs(settings.TargetQueue or {}) do if selected == player and HD:PlayerById(player.UserId) == player then return true end end
-        return false
+        return HD:IsForceHitSelected(player.UserId) and HD:PlayerById(player.UserId) == player
     end
 
     function State:ConfirmedDead(character)
@@ -23020,7 +23170,8 @@ return function(ctx)
 
     function State:SetStrafePlayer(player)
         local controls = HD.UI.HD_Strafe
-        local userId = player and player.UserId or 0
+        local userId = type(player) == "number" and player or player and player.UserId or 0
+        if userId > 0 then self.LastUserId = userId end
         if controls then controls.Player:SetValue(HD:LabelFor(userId), "rotation")
         else
             if HD.Strafe.SelectedUserId ~= userId then HD:ClearCurrent(HD.Strafe) end
@@ -23028,10 +23179,19 @@ return function(ctx)
         end
     end
 
-    function State:Release()
+    function State:WaitingUserId()
+        if self.LastUserId and HD:IsForceHitSelected(self.LastUserId) then return self.LastUserId end
+        local first
+        for userId, selected in pairs(HD.ForceHitSelectedIds or {}) do if selected and (not first or userId < first) then first = userId end end
+        if first then return first end
+        local player = (settings.TargetQueue or {})[1]
+        return player and player.UserId or 0
+    end
+
+    function State:Release(waiting)
         self.CurrentUserId, self.CurrentCharacter = 0, nil
         settings.Target = nil
-        self:SetStrafePlayer(nil)
+        self:SetStrafePlayer(waiting and self:WaitingUserId() or nil)
         if env.TargetLine then env.TargetLine.Visible = false end
         if env.TargetLineOutline then env.TargetLineOutline.Visible = false end
     end
@@ -23081,7 +23241,7 @@ return function(ctx)
         local started = self.Started
         self.Enabled, self.Started, self.EmptyPaused = false, false, false
         self.Internal = true
-        self:Release()
+        self:Release(true)
         if started then
             self:SetFlag("FH_Enabled", false)
             settings.Enabled, settings.Active = false, false
@@ -23100,9 +23260,9 @@ return function(ctx)
     function State:OnSelectionChanged()
         if not self.Enabled then return end
         local current = HD:PlayerById(self.CurrentUserId)
-        if not self:IsSelected(current) then
+        if not HD:IsForceHitSelected(self.CurrentUserId) then
             self.Cursor = math.max(0, self.Cursor - 1)
-            self:Release()
+            self:Release(true)
         else settings.Target = current end
         self:Step()
     end
@@ -23130,11 +23290,12 @@ return function(ctx)
     function State:Step()
         if not self.Running or not self.Enabled then return end
         if not HD.Running or env.Unloaded then self:SetEnabled(false); return end
+        if HD.RecoveryActive then self.Status = "Paused for food recovery"; settings.Target = nil; return end
         local queue = self:Roster()
         if #queue == 0 then
-            self:Release()
+            self:Release(HD:HasForceHitSelections())
             if self.Started then settings.Active = false; self.EmptyPaused = true end
-            self.Status = "Select players in Force Hit"
+            self.Status = HD:HasForceHitSelections() and "Waiting for selected players to rejoin" or "Select players in Force Hit"
             return
         end
         -- Selection edits can shift the current entry without changing its identity.
@@ -23151,18 +23312,28 @@ return function(ctx)
         elseif self.EmptyPaused and settings.Enabled and HD:WantsStrafe() and env.stompTargetEnabled then
             settings.Active, self.EmptyPaused = true, false
         end
+        -- Legacy yielded movement helpers can clear the runtime flag without
+        -- changing the user's armed intent. Repair only that stale projection;
+        -- every actual off/takeover path still cancels or gates the owner.
+        if self.Started and settings.Enabled and settings.Active and settings.StrafeArmed == true
+            and HD.StrafeIntent == true and settings.StrafeEnabled ~= true and env.stompTargetEnabled
+            and not HD.CustomModeActive and HD.Strafe.TargetMode == "Selected player"
+            and not HD:IsTyping() and HD:OwnRoot() then
+            settings.StrafeEnabled = true
+            self.StrafeRepairs = (self.StrafeRepairs or 0) + 1
+        end
         if not self:ControlsReady() then self.Status = "Paused: enable Force Hit, strafe and stomp"; settings.Target = nil; return end
         if HD:IsTyping() then self.Status = "Paused for text input"; settings.Target = nil; return end
         if not HD:OwnRoot() then self.Status = "Waiting for your character"; settings.Target = nil; return end
         local current = HD:PlayerById(self.CurrentUserId)
         if current and self:IsSelected(current) then
-            if HD:IsListed(current, settings.Whitelist) then self:Release(); current = nil
+            if HD:IsListed(current, settings.Whitelist) then self:Release(true); current = nil
             elseif self:ConfirmedDead(self.CurrentCharacter) then
                 if HD.AutoVoid then HD.AutoVoid:OnFinished(current.UserId, self.CurrentCharacter) end
                 if self.CurrentCharacter and not finished[self.CurrentCharacter] then
                     finished[self.CurrentCharacter] = true; self.Completed += 1
                 end
-                self:Release(); current = nil
+                self:Release(true); current = nil
             elseif not current.Character then
                 settings.Target = nil
                 self.Status = "Waiting for " .. current.DisplayName .. " to respawn"
@@ -23173,9 +23344,9 @@ return function(ctx)
                 self.CurrentCharacter = current.Character
                 self:SetStrafePlayer(current)
             end
-        else self:Release(); current = nil end
+        else self:Release(true); current = nil end
         if not current then current = self:ChooseNext(queue) end
-        if not current then self.Status = "Waiting for selected players to respawn or pass checks"; return end
+        if not current then self:SetStrafePlayer(self:WaitingUserId()); self.Status = "Waiting for selected players to respawn or pass checks"; return end
         settings.Target = current
         local health = HD:HealthState(current.Character)
         if health == "Knocked" then self.Status = "Finishing " .. current.DisplayName
@@ -23184,6 +23355,7 @@ return function(ctx)
     end
 
     function State:AllowsFire(player, overrideSettings)
+        if HD.RecoveryActive then return false end
         if not self.Enabled then
             return not self.HasOwnedFire or overrideSettings ~= nil or (settings.Enabled and settings.Active)
         end
@@ -23201,93 +23373,89 @@ return function(ctx)
 end
 end)()
 local autoVoidFactory = (function()
--- Opt-in retreat after a confirmed strafe finish. Uses the old orbit script's
--- off-map offset; all movement/input/character ownership stays with HD.
+-- Persistent off-map parking; one shared controller owns movement.
 return function(ctx)
     local HD, env = ctx.Controller, ctx.Env
-    local State = {Enabled = false, Active = false, Running = true, Status = "Disabled", ResumeDelay = 0.35}
-    local finished = setmetatable({}, {__mode = "k"})
-
+    local State = {Enabled=false, Active=false, Running=true, Status="Disabled", ResumeDelay=.35}
+    local finished = setmetatable({}, {__mode="k"})
+    function State:SyncControl()
+        if self.Control and self.Control:GetValue() ~= self.Enabled then
+            self.Syncing=true; self.Control:SetValue(self.Enabled); self.Syncing=false
+        end
+    end
     function State:Cancel(restore)
-        local saved = self.Home
-        self.Active, self.Home, self.Point, self.TrackedCharacter, self.TrackedUserId = false, nil, nil, nil, nil
+        local saved=self.Home
+        self.Active,self.Home,self.Point=false,nil,nil
         if saved then
             HD:EndMovement()
-            if restore and saved.Character == env.LocalPlayer.Character and saved.Root.Parent
-                and HD:HealthState(saved.Character) == "Alive" then
-                saved.Root.CFrame = saved.CFrame
-                saved.Root.AssemblyLinearVelocity, saved.Root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+            if restore and saved.Character==env.LocalPlayer.Character and saved.Root.Parent and HD:HealthState(saved.Character)=="Alive" then
+                saved.Root.CFrame=saved.CFrame
+                saved.Root.AssemblyLinearVelocity,saved.Root.AssemblyAngularVelocity=Vector3.zero,Vector3.zero
             end
         end
-        self.Status = self.Enabled and "Waiting for a strafe finish" or "Disabled"
+        self.Status=self.Enabled and "Waiting for selected target" or "Disabled"
     end
-
-    function State:SetEnabled(value)
-        if value == true and not self.Running then return false end
-        self.Enabled = value == true
-        if not self.Enabled then self:Cancel(true) end
-        self.Status = self.Enabled and "Waiting for a strafe finish" or "Disabled"
-        return true
-    end
-
-    function State:OnFinished(userId, character, now)
-        if not self.Running or not self.Enabled or not HD:WantsStrafe() or not character
-            or finished[character] or not HD:ConfirmedDead(character) then return false end
-        finished[character] = true
-        if self.Active then return true end
-        if env.stopStrafe then env.stopStrafe() end
-        HD.Resume, HD.FinishUserId = nil, nil
-        self.Active, self.ReadyAfter = true, (now or os.clock()) + self.ResumeDelay
-        self.FinishedUserId, self.Status = userId, "Off-map: waiting for selected target"
-        return true
-    end
-
-    function State:Step(now)
-        if not self.Running or not self.Enabled then return false end
-        if not HD.Running or env.Unloaded or not HD:WantsStrafe() or HD.CustomModeActive
-            or (HD.Strafe.TargetMode == "Selected player" and HD.Strafe.SelectedUserId == 0
-                and not (HD.Rotation and HD.Rotation.Enabled)) then
-            self:Cancel(true); return false
-        end
-        local state = HD.Strafe
+    function State:Park(now,reason)
+        if not self.Running then return false end
         if not self.Active then
-            if state.TargetMode == "Selected player" and self.TrackedUserId ~= state.SelectedUserId then
-                self.TrackedCharacter, self.TrackedUserId = nil, nil
-            end
-            local character = self.TrackedCharacter or state.EngagedCharacter
-            local userId = self.TrackedUserId or state.EngagedUserId
-            if character and userId and userId > 0 and HD:ConfirmedDead(character) then self:OnFinished(userId, character, now) end
-            if not self.Active then
-                self.TrackedCharacter, self.TrackedUserId = state.EngagedCharacter, state.EngagedUserId
-                return false
-            end
+            if env.stopStrafe then env.stopStrafe() end
+            HD.Resume,HD.FinishUserId=nil,nil
+            self.Active,self.ReadyAfter=true,(now or os.clock())+self.ResumeDelay
         end
-        local root, character = HD:OwnRoot()
-        if not root or HD:IsTyping() then return true end
-        if self.Home and self.Home.Character ~= character then HD:EndMovement(); self.Home, self.Point = nil, nil end
+        local root,character=HD:OwnRoot()
+        if not root then self.Status="Waiting for your character"; return true end
+        if self.Home and self.Home.Character~=character then HD:EndMovement(); self.Home,self.Point=nil,nil end
         if not self.Home then
-            self.Home = {Character = character, Root = root, CFrame = root.CFrame}
-            self.Point = root.Position + Vector3.new(5000, 1000, 0)
-            HD:BeginMovement(character)
+            self.Home={Character=character,Root=root,CFrame=root.CFrame}
+            self.Point=root.Position+Vector3.new(5000,1000,0)
         end
-        -- Apply a real retreat frame before allowing the next selected target.
-        root.CFrame = HD:UprightFrame(root, self.Point, root.CFrame.LookVector)
-        root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
-        if now >= self.ReadyAfter then
-            local target = HD:Resolve(state, HD.Config.ForceHit, "strafe")
-            if target and not HD:ConfirmedDead(target.Character) then
-                self:Cancel(false)
-                HD.Resume = nil
-                return false
-            end
-        end
+        HD:BeginMovement(character)
+        root.CFrame=HD:UprightFrame(root,self.Point,root.CFrame.LookVector)
+        root.AssemblyLinearVelocity,root.AssemblyAngularVelocity=Vector3.zero,Vector3.zero
+        self.Status=reason or "In void: waiting for selected target"
         return true
     end
-
+    function State:SetEnabled(value)
+        if self.Syncing then return true end
+        if value==true and not self.Running then return false end
+        local changed=self.Enabled~=(value==true)
+        self.Enabled=value==true
+        if self.Enabled and changed then self:Park(os.clock())
+        elseif not self.Enabled and not HD.RecoveryActive then self:Cancel(true) end
+        self:SyncControl()
+        return true
+    end
+    function State:OnFinished(userId,character,now)
+        if not self.Running or not self.Enabled or not character or finished[character] or not HD:ConfirmedDead(character) then return false end
+        finished[character]=true
+        self.FinishedUserId=userId
+        self:Park(now,"In void: target finished")
+        self.ReadyAfter=(now or os.clock())+self.ResumeDelay
+        return true
+    end
+    function State:CanResume()
+        if not HD:WantsStrafe() or not HD:OwnRoot() or HD:IsTyping() or HD.RecoveryActive then return nil end
+        if HD.Rotation and HD.Rotation.Enabled then
+            local player=HD:PlayerById(HD.Rotation.CurrentUserId)
+            if not player or not HD.Rotation:ControlsReady() or not HD.Rotation:IsSelected(player) then return nil end
+        end
+        local target=HD:Resolve(HD.Strafe,HD.Config.ForceHit,"strafe")
+        if target and not HD:ConfirmedDead(target.Character) then return target end
+    end
+    function State:Step(now)
+        if not self.Running then return false end
+        if not HD.Running or env.Unloaded then self:Cancel(true); return false end
+        if HD.RecoveryActive then return self:Park(now,"In void: recovering health") end
+        if not self.Enabled then if self.Active then self:Cancel(true) end; return false end
+        if self.Active and now<(self.ReadyAfter or 0) then return self:Park(now) end
+        if self:CanResume() then
+            if self.Active then self:Cancel(false); HD.Resume=nil end
+            return false
+        end
+        return self:Park(now)
+    end
     function State:Destroy()
-        self.Enabled = false
-        self:Cancel(true)
-        self.Running = false
+        self.Enabled=false; self:Cancel(true); self.Running=false
     end
     return State
 end
@@ -23401,11 +23569,34 @@ return function(ctx)
     local HD, env = ctx.Controller, ctx.Env
     local settings = HD.Config.Legit
     local State = {Running = true, Status = "Disabled"}
-    local Native = ctx.NativeFactory({Services = ctx.Services, Env = env,
-        Config = {AutoShoot = false, AutoReload = false, OptimizeShotgun = false, BodyFallback = false},
-        TargetProvider = function() return HD:GetLegitTarget() end,
+    local Native
+    local function syncSettings()
+        if not Native then return end
+        local cfg = Native.Config
+        cfg.HitPartName, cfg.MaxDistance = settings.HitPart, settings.MaxDistance
+        cfg.RequireLineOfSight = settings.WallCheck == true
+        cfg.BodyFallback, cfg.OptimizeShotgun = settings.SilentBodyFallback ~= false, settings.SilentOptimizeShotgun ~= false
+        cfg.PredictionMode = settings.SilentAimPredictionMode == "Manual" and "Manual" or "Hitscan"
+        cfg.PredictionStrength = cfg.PredictionMode == "Hitscan" and 0 or (tonumber(settings.Prediction) or 0)
+    end
+    local function insideFov(player, point)
+        if not player or not player.Character or HD.CustomModeActive or HD.Spectating or HD:IsTyping() then return false end
+        local camera = ctx.Services.Workspace.CurrentCamera
+        if not camera then return false end
+        local screen, visible = camera:WorldToScreenPoint(point)
+        local mouse = ctx.Services.UserInputService:GetMouseLocation()
+        return visible and screen.Z > 0 and (Vector2.new(screen.X,screen.Y)-mouse).Magnitude <= math.max(0,tonumber(settings.FovRadius) or 100)
+    end
+    Native = ctx.NativeFactory({Services = ctx.Services, Env = env,
+        Config = {AutoShoot = false, AutoReload = false, OptimizeShotgun = true, BodyFallback = true, PredictionMode = "Hitscan"},
+        TargetProvider = function() syncSettings(); return HD:GetLegitTarget() end,
+        ValidatePart = function(player, part)
+            return (settings.SilentBodyFallback ~= false or part.Name == settings.HitPart) and insideFov(player, part.Position)
+        end,
+        ValidateAimPoint = function(player, point) return insideFov(player, point) end,
+        LiveAim = true,
         PassThroughNoTarget = true,
-        InputBlocked = function() return HD:IsTyping() or (env.NeverLose and env.NeverLose.ActiveKeybind ~= nil)
+        InputBlocked = function() return HD.RecoveryActive or (HD.AutoVoid and HD.AutoVoid.Active) or HD:IsTyping() or (env.NeverLose and env.NeverLose.ActiveKeybind ~= nil)
             or (HD.MenuInput and HD.MenuInput:OwnsPointer()) end,
         ResolveController = ctx.ResolveController, HookFunction = ctx.HookFunction, NewClosure = ctx.NewClosure, Clock = ctx.Clock})
     State.Native = Native
@@ -23438,6 +23629,7 @@ return function(ctx)
             local ok, failure = HD:UseLegacyAim(true)
             if not ok then settings.SilentAimEnabled = false; self.Status = tostring(failure); self:SyncToggle(); return false, failure end
         end
+        syncSettings()
         local ok, failure = Native:SetEnabled(enabled == true)
         settings.SilentAimEnabled = Native.Config.Enabled == true
         if not Native.Restored then env.HoodcustomsNativeOwner = Native
@@ -23453,16 +23645,19 @@ return function(ctx)
         if settings.SilentAimEnabled and not Native.Config.Enabled then self:SetEnabled(true) end
         if not settings.SilentAimEnabled and not Native.Restored then self:SetEnabled(false) end
         if Native.Config.Enabled then
-            local cfg = Native.Config
-            cfg.HitPartName, cfg.MaxDistance = settings.HitPart, settings.MaxDistance
-            cfg.RequireLineOfSight, cfg.PredictionStrength = settings.WallCheck, settings.Prediction
+            syncSettings()
             if now < (self.NextStatus or 0) then return end
             self.NextStatus = now + 0.05
             local target = HD:GetLegitTarget()
             if target ~= Native.SelectedPlayer then Native:SelectTarget(target and target.UserId or 0) end
             Native:Step(now)
             if not Native.Config.Enabled then settings.SilentAimEnabled = false; self:SyncToggle() end
-            self.Status = Native.LastError or (target and ("Ready · " .. target.DisplayName) or "No eligible player inside FOV")
+            local ready = target and Native.Target and Native.Target.Player == target
+                and Native.Status == "Locked: " .. target.DisplayName
+            self.Status = Native.LastError or (HD.RecoveryActive and "Paused for recovery")
+                or ((HD.AutoVoid and HD.AutoVoid.Active) and "Paused in void")
+                or (not target and "No eligible player inside FOV")
+                or (ready and ("Ready · " .. target.DisplayName .. " · " .. Native.Config.PredictionMode) or Native.Status)
         end
         if self.Label and self.LastStatus ~= self.Status then
             self.LastStatus = self.Status; self.Label:SetText(self.Status)
@@ -23479,6 +23674,324 @@ return function(ctx)
     return State
 end
 end)()
+local autoEatFactory = (function()
+-- Native food recovery on the controller's existing heartbeat. No scheduler,
+-- waits, raw remotes, synthetic food or edits to farm/strafe selection intent.
+return function(ctx)
+    local HD, env, services = ctx.Controller, ctx.Env, ctx.Services or {}
+    local world = services.Workspace or workspace
+    local player = env.LocalPlayer or (services.Players and services.Players.LocalPlayer)
+    local State = {Running = true, Config = {Enabled = false, Threshold = 50, ResumeHealth = 95, Food = "Nearest"},
+        Active = false, Phase = "Idle", Status = "Disabled", Claims = 0, Bites = 0, ClaimAttempts = 0, BiteAttempts = 0,
+        Stations = {}, LastError = nil}
+    local foodNames = {["[Chicken]"] = true, ["[Burger]"] = true, ["[Pizza]"] = true, ["[Taco]"] = true}
+    local byStationKey, nextScan, nextModule = {}, 0, 0
+    local mainModule = ctx.MainModule or HD.FoodMainModule or env.HoodFoodMainModule
+
+    local function nowValue(now) return tonumber(now) or os.clock() end
+    local function pack() return player and (player:FindFirstChildOfClass("Backpack") or player:FindFirstChild("Backpack")) end
+    local function isFood(tool)
+        return tool and tool:IsA("Tool") and foodNames[tool.Name] and tool:FindFirstChild("Uses") ~= nil
+    end
+    local function uses(tool)
+        local value = tool and tool:FindFirstChild("Uses")
+        return value and tonumber(value.Value) or 0
+    end
+    local function isGun(tool)
+        if not tool or not tool:IsA("Tool") or isFood(tool) then return false end
+        return tool:FindFirstChild("GunData") or tool:FindFirstChild("Ammo")
+            or (tool:FindFirstChild("Script") and tool.Script:FindFirstChild("Ammo"))
+            or (tool:FindFirstChild("GunScript") and tool.GunScript:FindFirstChild("Ammo"))
+    end
+    local function foodChoice()
+        local name = State.Config.Food
+        if name == "Nearest" then return nil end
+        if foodNames[name] then return name end
+        if type(name) == "string" and foodNames["[" .. name .. "]"] then return "[" .. name .. "]" end
+        return false
+    end
+
+    function State:ReadHealth(character)
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        if not humanoid then return nil end
+        local effects = character:FindFirstChild("BodyEffects")
+        local health = effects and effects:FindFirstChild("Health")
+        local maximum = effects and effects:FindFirstChild("MaxHealth")
+        local hp = tonumber(health and health.Value) or humanoid.Health
+        local cap = math.max(1, tonumber(maximum and maximum.Value) or humanoid.MaxHealth)
+        return math.clamp(hp, 0, cap), cap, humanoid, effects
+    end
+
+    function State:ScanStations(now)
+        now = nowValue(now)
+        if now < nextScan then return end
+        nextScan = now + (self.Active and self.Phase == "WaitGrant" and .25 or 1)
+        local map = world:FindFirstChild("FFA_MAP")
+        local shop = map and map:FindFirstChild("Shop")
+        if not shop then return end
+        for _, model in ipairs(shop:GetChildren()) do
+            local name = model.Name:match("^Grab %- (%b[])$")
+            if model:IsA("Model") and foodNames[name] then
+                local head = model:FindFirstChild("Head")
+                local detector = model:FindFirstChildWhichIsA("ClickDetector", true)
+                if head and head:IsA("BasePart") and detector then
+                    local p = head.Position
+                    local key = name .. ":" .. math.floor(p.X*10+.5) .. ":" .. math.floor(p.Y*10+.5) .. ":" .. math.floor(p.Z*10+.5)
+                    local station = byStationKey[key]
+                    if not station then station = {Food = name}; byStationKey[key] = station; table.insert(self.Stations, station) end
+                    station.Model, station.Head, station.Detector = model, head, detector
+                    station.CFrame, station.MaxDistance = head.CFrame, math.min(11, detector.MaxActivationDistance)
+                end
+            end
+        end
+    end
+
+    function State:FindFood(character)
+        local chosen = foodChoice()
+        if chosen == false then return nil end
+        local best, count = nil, -1
+        for _, container in ipairs({character, pack()}) do
+            if container then
+                for _, tool in ipairs(container:GetChildren()) do
+                    local amount = isFood(tool) and uses(tool) or 0
+                    if amount > count and amount > 0 and (not chosen or tool.Name == chosen) then best, count = tool, amount end
+                end
+            end
+        end
+        return best
+    end
+
+    function State:NearestStation(origin)
+        local chosen, best, distance = foodChoice(), nil, math.huge
+        if chosen == false then return nil end
+        for _, station in ipairs(self.Stations) do
+            if not chosen or chosen == station.Food then
+                local d = (station.CFrame.Position-origin).Magnitude
+                if d < distance then best, distance = station, d end
+            end
+        end
+        return best
+    end
+
+    function State:CanInteract(effects, character, now)
+        if not effects then return false end
+        if type(ctx.CanInteract) == "function" then
+            local ok, value = pcall(ctx.CanInteract, effects, true, character)
+            if not ok then self.LastError = "Interaction check failed: " .. tostring(value) end
+            return ok and value == true
+        end
+        if not mainModule and now >= nextModule then
+            nextModule = now + 1
+            local storage = services.ReplicatedStorage
+            local module = storage and storage:FindFirstChild("MainModule")
+            if module then local ok, value = pcall(require, module); if ok then mainModule = value else self.LastError = tostring(value) end end
+        end
+        if not mainModule or type(mainModule.canInteract) ~= "function" then self.LastError = "Native food interaction unavailable"; return false end
+        local ok, value = pcall(mainModule.canInteract, effects, true)
+        if not ok then self.LastError = "Interaction check failed: " .. tostring(value) end
+        return ok and value == true
+    end
+
+    function State:SyncControl()
+        if self.Control and self.Control:GetValue() ~= self.Config.Enabled then
+            self.Syncing = true; self.Control:SetValue(self.Config.Enabled); self.Syncing = false
+        end
+    end
+
+    function State:DeactivateFood()
+        local tool = self.FoodTool or (self.PendingBite and self.PendingBite.Tool)
+        if tool then pcall(tool.Deactivate, tool) end
+    end
+
+    function State:Park(now, status)
+        if HD.AutoVoid then HD.AutoVoid:Park(now, status or "In void: recovering health") end
+    end
+
+    function State:RestoreTool()
+        if not self.Character or player.Character ~= self.Character then return end
+        local root, character = HD:OwnRoot()
+        if not root or character ~= self.Character then return end
+        local humanoid = character:FindFirstChildOfClass("Humanoid")
+        local gun = self.OriginalGun
+        if gun and (gun.Parent == character or gun.Parent == pack()) then
+            if HD.MenuInput then HD.MenuInput:PrepareTool(gun) end
+            pcall(function() if ctx.Equip then ctx.Equip(humanoid, gun, character) else humanoid:EquipTool(gun) end end)
+        elseif self.FoodTool and self.FoodTool.Parent == character then
+            pcall(function() if ctx.Unequip then ctx.Unequip(humanoid, character) else humanoid:UnequipTools() end end)
+        end
+    end
+
+    function State:Finish(now, status)
+        self:DeactivateFood()
+        self:RestoreTool()
+        self.Active, HD.RecoveryActive = false, false
+        self.PendingBite, self.FoodTool, self.Station, self.ClaimPending, self.ExposureUntil, self.ClaimReadyAt = nil, nil, nil, nil, nil, nil
+        self.Character, self.OriginalGun = nil, nil
+        self.Phase, self.Status = "Idle", status or (self.Config.Enabled and "Ready" or "Disabled")
+        if HD.AutoVoid then
+            if HD.Running and not env.Unloaded and HD.AutoVoid.Enabled then HD.AutoVoid:Park(now, "In void: recovery complete") else HD.AutoVoid:Cancel(true) end
+        end
+    end
+
+    function State:SetEnabled(enabled)
+        if self.Syncing then return true end
+        if enabled == true and not self.Running then return false end
+        local changed = self.Config.Enabled ~= (enabled == true)
+        self.Config.Enabled = enabled == true
+        if changed and self.Config.Enabled then
+            local misc = HD.Config.Misc
+            if misc then misc.AutoEat, misc.AutoBuyFood, misc.AutoHealEnabled = false, false, false end
+            self.RetryAt, self.LastError = nil, nil
+        elseif not self.Config.Enabled and self.Active then self:Finish(os.clock(), "Disabled") end
+        if not self.Active then self.Status = self.Config.Enabled and "Ready" or "Disabled" end
+        self:SyncControl()
+        return true
+    end
+
+    function State:Prepare(now)
+        now = nowValue(now)
+        if not self.Running then return false end
+        self:ScanStations(now) -- Cache known coordinates before void can stream the map out.
+        if not self.Running or not self.Config.Enabled then return false end
+        if self.Active then HD.RecoveryActive = true; return true end
+        if not HD.Running or env.Unloaded or not player then return false end
+        local wanted = (HD.AutoVoid and HD.AutoVoid.Enabled) or HD:WantsStrafe() or (HD.Rotation and HD.Rotation.Enabled)
+        if not wanted then self.Status = "Waiting for void, strafe or farm"; return false end
+        local character = player.Character
+        local health, maximum = self:ReadHealth(character)
+        if not health or health <= 0 or health/maximum*100 > math.clamp(tonumber(self.Config.Threshold) or 50,1,99) then return false end
+        if not HD:OwnRoot() then self.Status = "Waiting for your character"; return false end
+        self.Active, HD.RecoveryActive = true, true
+        HD.RelocationEpoch = (HD.RelocationEpoch or 0) + 1
+        if env.stopStrafe then env.stopStrafe() end
+        HD.Resume, HD.FinishUserId = nil, nil
+        self.Character = character
+        local tool = character:FindFirstChildOfClass("Tool")
+        self.OriginalGun = isGun(tool) and tool or nil
+        self.PendingBite, self.FoodTool, self.ClaimPending = nil, nil, nil
+        self.Phase, self.Status, self.RetryAt = "Recover", "Recovering health", nil
+        self:Park(now)
+        return true
+    end
+
+    function State:Step(now)
+        now = nowValue(now)
+        if not self.Active then return false end
+        if not self.Running or not self.Config.Enabled or not HD.Running or env.Unloaded then self:Finish(now, "Disabled"); return false end
+        HD.RecoveryActive = true
+        self:ScanStations(now)
+        local root, character = HD:OwnRoot()
+        if not root then
+            self:DeactivateFood(); self.PendingBite, self.FoodTool, self.ExposureUntil, self.ClaimPending, self.ClaimReadyAt = nil,nil,nil,nil,nil
+            self.Phase, self.Status = "WaitCharacter", "Waiting for your character"
+            return true
+        end
+        if character ~= self.Character then
+            self:DeactivateFood()
+            self.Character, self.OriginalGun = character, nil
+            self.PendingBite, self.FoodTool, self.ExposureUntil, self.ClaimPending, self.Station, self.ClaimReadyAt = nil,nil,nil,nil,nil,nil
+            self.RetryAt, self.QuietUntil, self.EquipReadyAt = nil,nil,nil
+            self.Phase = "Recover"
+            self:Park(now)
+        end
+        local health, maximum, humanoid, effects = self:ReadHealth(character)
+        if not health then return true end
+        local goal = math.clamp(tonumber(self.Config.ResumeHealth) or 95,1,100)
+        if not self.PendingBite and health/maximum*100 >= goal and now >= (self.QuietUntil or 0) then self:Finish(now, "Recovered"); return false end
+        if HD:IsTyping() then self:Park(now); self.Status = "Paused for text input"; return true end
+        local food = self:FindFood(character)
+        if food and self.ClaimPending then self.Claims += 1; self.ClaimPending, self.ExposureUntil, self.ClaimReadyAt = nil,nil,nil end
+        if self.PendingBite then
+            local pending = self.PendingBite
+            if now >= pending.DeactivateAt then self:DeactivateFood() end
+            local remaining = pending.Tool:FindFirstChild("Uses")
+            if (remaining and (tonumber(remaining.Value) or 0) < pending.Uses) or (pending.Tool.Parent == nil and health > pending.Health) then
+                self.Bites += 1; self.PendingBite = nil; self.LastError = nil
+            elseif now >= pending.Deadline then
+                self:DeactivateFood(); self.PendingBite = nil; self.RetryAt = now+3
+                self.LastError = "Food bite was not acknowledged"
+            end
+            self:Park(now)
+            self.Status = self.PendingBite and "Waiting for food acknowledgment" or "Healing in void"
+            return true
+        end
+        if self.RetryAt and now < self.RetryAt then self:Park(now); self.Status = self.LastError or "Waiting to retry food"; return true end
+        if food then
+            self:Park(now)
+            self.Phase, self.Station, self.ExposureUntil, self.ClaimReadyAt = "Eat", nil, nil, nil
+            self.FoodTool = food
+            if not self:CanInteract(effects, character, now) or not food.Enabled then self.Status = self.LastError or "Waiting for food interaction"; return true end
+            if food.Parent ~= character then
+                local ok, failure = pcall(function() if ctx.Equip then return ctx.Equip(humanoid,food,character) end; humanoid:EquipTool(food) end)
+                if not ok or failure == false then self.LastError = "Food equip failed: " .. tostring(failure); self.RetryAt = now+3; return true end
+                self.EquipReadyAt = now+.1
+                self.Status = "Equipping food"
+                return true
+            end
+            if now < (self.EquipReadyAt or 0) or now < (self.QuietUntil or 0) then self.Status = "Waiting between bites"; return true end
+            local value = food:FindFirstChild("Uses")
+            local client = value and value:FindFirstChild("CLIENT")
+            if client and (tonumber(client.Value) or 0) ~= uses(food) then self.Status = "Waiting for food acknowledgment"; return true end
+            local oldUses = uses(food)
+            local ok, failure = pcall(function() if ctx.Activate then return ctx.Activate(food) end; food:Activate() end)
+            self.QuietUntil = now+.85
+            if not ok or failure == false then self.LastError = "Food activation failed: " .. tostring(failure); self.RetryAt = now+3; return true end
+            self.BiteAttempts += 1
+            self.PendingBite = {Tool=food, Uses=oldUses, Health=health, Deadline=now+3, DeactivateAt=now+.05}
+            self.Status = "Eating in void"
+            return true
+        end
+        if self.ExposureUntil then
+            if now >= self.ExposureUntil then
+                self:Park(now); self.ClaimPending, self.ExposureUntil, self.Station, self.ClaimReadyAt = nil,nil,nil,nil
+                self.Phase, self.RetryAt, self.LastError = "Recover", now+3, "Food grant timed out; returned to void"
+                self.Status = self.LastError
+                return true
+            end
+        else
+            self:Park(now)
+            if not self:CanInteract(effects,character,now) then self.Status = self.LastError or "Waiting for food interaction"; return true end
+            local home = HD.AutoVoid and HD.AutoVoid.Home
+            local origin = home and home.CFrame.Position or root.Position
+            self.Station = self:NearestStation(origin)
+            if not self.Station then self.LastError, self.Status = "No observed food station available", "Waiting for food stations"; self.RetryAt=now+3; return true end
+            self.ExposureUntil, self.ClaimReadyAt, self.Phase = now+4, now+.2, "WaitGrant"
+        end
+        local station = self.Station
+        local head = station and station.Head
+        local point = head and head.Parent and head.Position or station.CFrame.Position
+        root.CFrame = HD:UprightFrame(root,point+Vector3.new(0,0,4),Vector3.new(0,0,-1))
+        root.AssemblyLinearVelocity,root.AssemblyAngularVelocity = Vector3.zero,Vector3.zero
+        local detector = station.Detector
+        local live = station.Model and station.Model:IsDescendantOf(world) and head and head.Parent and detector and detector.Parent
+        if not live then self.Status = "Waiting for observed food station to stream in"; return true end
+        if not self.ClaimPending and now >= (self.ClaimReadyAt or 0) and (root.Position-head.Position).Magnitude < math.min(11,detector.MaxActivationDistance) then
+            if not self:CanInteract(effects,character,now) then self.Status = "Waiting for food interaction"; return true end
+            local claim = ctx.Claim or env.fireclickdetector or fireclickdetector
+            if type(claim) ~= "function" then self.LastError = "Native food claim unavailable"; self.RetryAt=now+3; self.ExposureUntil=nil; self:Park(now); return true end
+            local ok, failure = pcall(function()
+                if ctx.Claim then return ctx.Claim(detector,station,character) end
+                return claim(detector)
+            end)
+            self.ClaimAttempts += 1
+            if not ok or failure == false then self.LastError = "Food claim failed: "..tostring(failure); self.RetryAt=now+3; self.ExposureUntil=nil; self:Park(now); return true end
+            self.ClaimPending = true
+        end
+        self.Status = "Claiming food"
+        return true
+    end
+
+    function State:Destroy()
+        self.Config.Enabled = false
+        if self.Active then self:Finish(os.clock(),"Destroyed") end
+        self.Running = false
+        self.Phase, self.Status = "Idle", "Destroyed"
+        self:SyncControl()
+    end
+    State:ScanStations(0)
+    return State
+end
+end)()
 local playersFactory = (function()
 -- Shared UI and lifecycle for the Teleport and optional Custom Aim tabs.
 return function(ctx)
@@ -23486,7 +23999,7 @@ return function(ctx)
     local players, localPlayer = services.Players, services.Players.LocalPlayer
     local Suite = {Running = true, SelectedUserId = 0, Controls = {}, CustomLockKey = Enum.KeyCode.T}
     local Native = ctx.CustomFactory({Services = services, Env = env,
-        InputBlocked = function() return HD:IsTyping() or (env.NeverLose and env.NeverLose.ActiveKeybind ~= nil)
+        InputBlocked = function() return HD.RecoveryActive or (HD.AutoVoid and HD.AutoVoid.Active) or HD:IsTyping() or (env.NeverLose and env.NeverLose.ActiveKeybind ~= nil)
             or (HD.MenuInput and HD.MenuInput:OwnsPointer()) end,
         ResolveController = ctx.ResolveController, HookFunction = ctx.HookFunction, NewClosure = ctx.NewClosure, Clock = ctx.Clock})
     Suite.Custom = Native
@@ -23570,6 +24083,8 @@ return function(ctx)
     end
 
     function Suite:TeleportSelected()
+        if HD.AutoEat then HD.AutoEat:SetEnabled(false) end
+        if HD.AutoVoid then HD.AutoVoid:SetEnabled(false) end
         HD:CancelRotation()
         local player = HD:PlayerById(self.SelectedUserId)
         local ownRoot, ownCharacter = HD:OwnRoot()
@@ -23702,6 +24217,9 @@ return function(ctx)
 
     function Suite:Step(now)
         if not self.Running then return end
+        if self.Controls.FoodStatus and HD.AutoEat and self.LastFoodStatus ~= HD.AutoEat.Status then
+            self.LastFoodStatus = HD.AutoEat.Status; self.Controls.FoodStatus:SetText(HD.AutoEat.Status)
+        end
         if self.Controls.RotationStatus and HD.Rotation and self.LastRotationStatus ~= HD.Rotation.Status then
             self.LastRotationStatus = HD.Rotation.Status; self.Controls.RotationStatus:SetText(HD.Rotation.Status)
         end
@@ -23794,7 +24312,16 @@ return function(ctx)
     end
     if HD.AutoVoid then
         local section = env.StrafeSection or options
-        HD.AutoVoid.Control = section:AddLabel("auto void after finish"):AddToggle({Default = false, Flag = "FH_AutoVoid", Callback = function(value) HD.AutoVoid:SetEnabled(value) end})
+        HD.AutoVoid.Control = section:AddLabel("auto void"):AddToggle({Default = false, Flag = "FH_AutoVoid", Callback = function(value) HD.AutoVoid:SetEnabled(value) end})
+    end
+    if HD.AutoEat then
+        local section = (env.Combat_MainSubTab or Suite.CustomTab):AddSection({Name = "Food recovery", Position = "left", LayoutOrder = 4})
+        Suite.Controls.AutoEat = section:AddLabel("auto eat in void"):AddToggle({Default = false, Flag = "Recovery_AutoEat", Callback = function(value) HD.AutoEat:SetEnabled(value) end})
+        HD.AutoEat.Control = Suite.Controls.AutoEat
+        section:AddLabel("heal below health %"):AddSlider({Min = 10, Max = 80, Default = 50, Rounding = 0, Flag = "Recovery_Threshold", Callback = function(value) HD.AutoEat.Config.Threshold = value end})
+        section:AddLabel("resume at health %"):AddSlider({Min = 85, Max = 100, Default = 95, Rounding = 0, Flag = "Recovery_Resume", Callback = function(value) HD.AutoEat.Config.ResumeHealth = value end})
+        section:AddLabel("food"):AddDropdown({Default = "Nearest", Values = {"Nearest","[Chicken]","[Burger]","[Pizza]","[Taco]"}, Flag = "Recovery_Food", Callback = function(value) HD.AutoEat.Config.Food = value end})
+        Suite.Controls.FoodStatus = statusLabel(section,"Disabled")
     end
     if Suite.AutoEquip then
         local parent = env.Combat_MainSubTab or Suite.CustomTab
@@ -23817,8 +24344,14 @@ end)()
 HoodTargeting.MenuInput = menuFactory({Controller = HoodTargeting, Services = Config.Services, Env = getgenv()})
 HoodTargeting.LegitSilent = legitFactory({Controller = HoodTargeting, Services = Config.Services, Env = getgenv(), NativeFactory = customFactory})
 HoodTargeting.LegitSilent:AttachLabel(Config.LegitTab:AddSection({Name = "Silent aim status", Position = "left", LayoutOrder = 3}):AddLabel("Disabled"))
+local silentSettings = Config.LegitTab:AddSection({Name = "Silent aim precision", Position = "right", LayoutOrder = 3})
+silentSettings:AddLabel("prediction mode"):AddDropdown({Default = "Native hitscan", Values = {"Native hitscan","Manual lead"}, Flag = "Legit_SilentPredictionMode", Callback = function(value) Config.Legit.SilentAimPredictionMode = value == "Manual lead" and "Manual" or "Hitscan" end})
+silentSettings:AddLabel("visible body fallback"):AddToggle({Default = true, Flag = "Legit_SilentBodyFallback", Callback = function(value) Config.Legit.SilentBodyFallback = value end})
+silentSettings:AddLabel("native shotgun planner"):AddToggle({Default = true, Flag = "Legit_SilentShotgun", Callback = function(value) Config.Legit.SilentOptimizeShotgun = value end})
+silentSettings:AddLabel("Manual lead uses the prediction slider")
 HoodTargeting.Rotation = rotationFactory({Controller = HoodTargeting, Env = getgenv()})
 HoodTargeting.AutoVoid = autoVoidFactory({Controller = HoodTargeting, Env = getgenv()})
+HoodTargeting.AutoEat = autoEatFactory({Controller = HoodTargeting, Services = Config.Services, Env = getgenv()})
 HoodTargeting.Extras = playersFactory({Controller = HoodTargeting, Services = Config.Services, Env = getgenv(), CustomFactory = customFactory, AutoEquipFactory = autoEquipFactory})
 end)()
 -- END PLAYER AND CUSTOM AIM TABS
