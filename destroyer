@@ -18814,1267 +18814,312 @@ while true do
 
 				v3[45].get_theme_list = v3[6]
 
-				v3[6] = function(...) end
-
-				v3[45].save_config = v3[6]
-
-				v3[6] = function(...) end
-
-				v3[45].get_config_data = v3[6]
-
 				do
-					local v740 = v3[45]
-					local v741 = v3[113]
-					local v742 = v3[98]
-					local v743 = v3[273]
-					local v744 = v3[46]
-					local v745 = v3[56]
-					local v746 = v3[191]
-					local v747 = v3[198]
-					local v748 = v3[44]
-					local v749 = v3[54]
-					local v750 = v3[107]
-					local v751 = v3[47]
-
-					v3[6] = function(...)
-						local v752 = 0
-						local v753 = {}
-						local v754 = nil
-						local v755 = nil
-						local v756 = nil
-						local v757 = nil
-						local v758 = nil
-						local v759 = {}
-						local v760 = nil
-						local v761 = nil
-						local v762 = nil
-						local v763 = nil
-						local v764 = nil
-						local v765 = nil
-						local v766 = nil
-						local v767 = nil
-						local v768 = nil
-						local v769 = nil
-						local v770 = nil
-						local v771 = nil
-						local v772 = nil
-						local v773 = nil
-						local v774 = nil
-						local v775 = nil
-						local v776 = nil
-						local v777 = nil
-						local v778 = nil
-						local v779 = nil
-						local v780 = nil
-						local v781 = nil
-						local v782 = nil
-						local v783 = nil
-						local v784 = nil
-						local fn2
-						local dropdown_flag = nil
-						local v785 = nil
-						local v786 = nil
-						local v787 = nil
-						local v788 = nil
-						local v789 = nil
-						local v790 = nil
-						local v791 = {}
-						local v792 = nil
-						local v793 = nil
-						local v794 = nil
-						local v795 = nil
-						local v796 = nil
-						local v797 = nil
-						local dropdown_flag2 = nil
-						local v798 = nil
-						local v799 = nil
-						local v800 = nil
-						local v801 = nil
-						local v802 = nil
-						local textbox_flag = nil
-						local color_flag = nil
-						local v803 = nil
-						local keybind_flag = nil
-						local v804 = {}
-						local v805 = nil
-
-						while true do
-							if v752 < 26 then
-								if v752 < 13 then
-									if v752 < 6 then
-										if v752 == 0 then
-											local v806, v807 = ...
-											v753[58] = v807
-
-											if string.find(v806, "%/") or string.find(v806, "%.") then
-												break
-											end
-
-											v755 = 167172552
-											local v808 = v753[58]
-
-											fn2 = function(...)
-												if v755 ~= 200330413 then
-													v755 = (bit32.bxor)(v755, 2734865157)
-												end
-
-												if not v808 then
-													return
-												end
-
-												task.wait()
-											end
-
-											v753[42] = "Chroma/configs/" .. v806 .. ".cfg"
-
-											if not isfile(v753[42]) then
-												break
-											end
-
-											v754 = v740.get_config_data(readfile(v753[42]))
-
-											if not v754 then
-												break
-											end
-
-											local loaded_addons = v754.loaded_addons
-
-											if loaded_addons then
-												for _, v809 in v741 do
-													v753[106] = v809
-													v753[7] = #loaded_addons + 0
-
-													if not (v753[7] >= 1) then
-														continue
-													end
-
-													v753[44] = 0
-
-													while true do
-														v753[40] = v753[44] + 1
-														local v810 = v753[44] + 1
-
-														if v753[106] ~= loaded_addons[v753[40]] then
-															v740.unload_addon(loaded_addons[v753[40]])
-														end
-
-														if v810 + 1 <= v753[7] then
-															v753[44] = v810
-														else
-															break
-														end
-													end
-												end
-
-												for _, loaded_addon in loaded_addons do
-													v753[41] = loaded_addon
-
-													if not v741[v753[41]] then
-														v740.load_addon(v753[41])
-													end
-												end
-
-												for k, v809 in v742 do
-													v753[52] = k
-													v753[107] = v809
-
-													if v753[52] ~= 1 then
-														v743:Fire(v753[107], v753[52], true)
-													end
-												end
-
-												v753[38] = v740["colors"]
-												v753[99] = fn(v753[38], nil, nil)
-												v753[102] = v753[38]
-												v753[43] = v753[99]
-												v752 = 2
-											else
-												for _, v809 in v741 do
-													v740.unload_addon(v809)
-												end
-
-												for k, v809 in v742 do
-													v753[54] = k
-													v753[108] = v809
-
-													if v753[54] ~= 1 then
-														v743:Fire(v753[108], v753[54], true)
-													end
-												end
-
-												v753[37] = v740["colors"]
-												v753[39] = fn(v753[37], nil, nil)
-												local v809, v810, _ = v753[39]()
-												v753[89] = v810
-
-												if v809 then
-													v753[8] = v753[37]
-													v753[45] = v753[39]
-													v753[53] = v753[89]
-													v752 = 1
-												else
-													v752 = 3
-												end
-											end
-										elseif v752 == 1 then
-											local v806 = v754[v753[53] .. "_color"]
-
-											if v806 then
-												local v807 = v744(v806[1], v806[2], v806[3])
-												v753[8][v753[53]] = v807
-											end
-
-											v753[102] = v753[8]
-											v753[43] = v753[45]
-											v752 = 2
-										elseif v752 == 2 then
-											local v806, v807, _ = v753[43]()
-											v753[90] = v807
-
-											if v806 then
-												v753[8] = v753[102]
-												v753[45] = v753[43]
-												v753[53] = v753[90]
-												v752 = 1
-											else
-												v752 = 3
-											end
-										elseif v752 == 3 then
-											v755 = (bit32.bxor)(v755, 33953125)
-											v753[19] = v754.keybinds
-
-											if v753[19] then
-												for k, _ in v742 do
-													v753[31] = k
-
-													if v745(v753[31]) == "table" then
-														v742[v753[31]] = nil
-													end
-												end
-
-												v756 = v753[19]
-												v752 = 4
-												v757 = nil
-												v758 = nil
-											else
-												v752 = 19
-											end
-										elseif v752 == 4 then
-											local v806
-
-											if (type)(v756) == "table" or (type)(v756) == "userdata" then
-												local metatable = getmetatable(v756)
-
-												if type(metatable) == "table" and metatable.__iter then
-													v806, v757, v758 = metatable.__iter(v756)
-												elseif (type)(v756) == "table" then
-													v806 = next
-													v757 = v756
-													v758 = nil
-												else
-													v806 = v756
-												end
-											else
-												v806 = v756
-											end
-
-											local v807
-											v758, v807 = v806(v757, v758)
-
-											if v758 == nil then
-												v752 = 19
-											else
-												v753[18] = v807.flag
-												v769 = v807["type"]
-
-												if v769 == 1 then
-													v767 = "dropdown_flag"
-												elseif v769 == 2 then
-													v767 = "slider_flag"
-												elseif v769 == 3 then
-													v767 = "toggle_flag"
-												else
-													v753[20] = v769 == 4
-													v767 = v753[20] and "name" or v753[20]
-												end
-
-												v759[1] = v807.key
-												local v808 = v759
-												local v809 = v759
-												v752 = pcall(function(...)
-													v808[1] = Enum.UserInputType[v808[1]]
-												end) and 5 or pcall(function(...)
-													v809[1] = Enum.KeyCode[v809[1]]
-												end) and 5 or 18
-												v768 = v807
-											end
-
-											v756 = v806
-										else
-											if v752 ~= 5 then
-												break
-											end
-
-											v760 = v740.groups
-											v753[57] = nil
-											v752 = 6
-											v761 = nil
-											v762 = nil
-										end
-									elseif v752 == 6 then
-										local v806
-
-										if (type)(v760) == "table" or (type)(v760) == "userdata" then
-											local metatable = getmetatable(v760)
-
-											if type(metatable) == "table" and metatable.__iter then
-												v806, v761, v762 = metatable.__iter(v760)
-											elseif (type)(v760) == "table" then
-												v806 = next
-												v761 = v760
-												v762 = nil
-											else
-												v806 = v760
-											end
-										else
-											v806 = v760
-										end
-
-										local v807
-										v762, v807 = v806(v761, v762)
-
-										if v762 == nil then
-											v763 = v740["settings"]
-											v766 = v753[57]
-											v752 = 7
-											v764 = nil
-											v765 = nil
-										else
-											v771 = v807.tabs
-											v753[56] = v753[57]
-											v752 = 12
-											v772 = nil
-											v773 = nil
-										end
-
-										v760 = v806
-									elseif v752 == 7 then
-										local v806
-
-										if (type)(v763) == "table" or (type)(v763) == "userdata" then
-											local metatable = getmetatable(v763)
-
-											if type(metatable) == "table" and metatable.__iter then
-												v806, v764, v765 = metatable.__iter(v763)
-											elseif (type)(v763) == "table" then
-												v806 = next
-												v764 = v763
-												v765 = nil
-											else
-												v806 = v763
-											end
-										else
-											v806 = v763
-										end
-
-										local v807
-										v765, v807 = v806(v764, v765)
-
-										if v765 == nil then
-											if v766 then
-												local element = v766.element
-												v742[element] = v766
-												v747:Fire(v766, element)
-											end
-
-											v752 = 18
-										else
-											v753[35] = v807.elements
-											v753[98] = #v753[35] + 0
-											v753[10] = 0
-											v752 = 8
-										end
-
-										v763 = v806
-									elseif v752 == 8 then
-										if v753[10] + 1 <= v753[98] then
-											v753[93] = v753[10] + 1
-											v753[6] = v753[35][v753[10] + 1]
-
-											if v753[6][v767] == v753[18] then
-												v753[34] = v768.method
-												v753[94] = setmetatable
-												v770 = {}
-												v753[95] = "method"
-
-												if v769 == 2 then
-													v753[100] = 1
-												else
-													v753[100] = v753[34]
-												end
-
-												v770[v753[95]] = v753[100]
-												v770["original_value"] = v768.og_value
-
-												if v769 == 4 then
-													v753[101] = ""
-													v752 = 10
-												elseif v769 == 3 then
-													v753[32] = v754[v753[6][v767]]
-
-													if v753[32] then
-														v753[101] = v753[32]
-														v752 = 10
-													else
-														v752 = 9
-													end
-												else
-													v752 = 9
-												end
-											else
-												v753[10] = v753[93]
-												v752 = 8
-											end
-										else
-											v753[112] = v766
-											v752 = 11
-										end
-									elseif v752 == 9 then
-										v753[33] = v769 ~= 3
-
-										if v753[33] then
-											v753[96] = v768.value
-											v753[101] = v753[96]
-										else
-											v753[101] = v753[33]
-										end
-
-										v752 = 10
-									elseif v752 == 10 then
-										v770.value = v753[101]
-										v770.type = v769
-										v770.activated = v753[34] == 2
-										v770.element = v753[6]
-										v770.key = v759[1]
-										v753[97] = v753[94](v770, v746)
-										v753[112] = v753[97]
-										v752 = 11
-									elseif v752 == 11 then
-										v766 = v753[112]
-										v752 = 7
-									else
-										if v752 ~= 12 then
-											break
-										end
-
-										local v806
-
-										if (type)(v771) == "table" or (type)(v771) == "userdata" then
-											local metatable = getmetatable(v771)
-
-											if type(metatable) == "table" and metatable.__iter then
-												v806, v772, v773 = metatable.__iter(v771)
-											elseif (type)(v771) == "table" then
-												v806 = next
-												v772 = v771
-												v773 = nil
-											else
-												v806 = v771
-											end
-										else
-											v806 = v771
-										end
-
-										local v807
-										v773, v807 = v806(v772, v773)
-
-										if v773 == nil then
-											v753[57] = v753[56]
-											v752 = 6
-										else
-											v774 = v807.sections
-											v753[55] = v753[56]
-											v752 = 13
-											v775 = nil
-											v776 = nil
-										end
-
-										v771 = v806
-									end
-								elseif v752 < 19 then
-									local v806
-
-									if v752 == 13 then
-										if (type)(v774) == "table" or (type)(v774) == "userdata" then
-											local metatable = getmetatable(v774)
-
-											if type(metatable) == "table" and metatable.__iter then
-												v806, v775, v776 = metatable.__iter(v774)
-											elseif (type)(v774) == "table" then
-												v806 = next
-												v775 = v774
-												v776 = nil
-											else
-												v806 = v774
-											end
-										else
-											v806 = v774
-										end
-
-										local v807
-										v776, v807 = v806(v775, v776)
-
-										if v776 == nil then
-											v753[56] = v753[55]
-											v752 = 12
-										else
-											v753[30] = v807.elements
-											v753[91] = #v753[30] + 0
-											v753[9] = 0
-											v752 = 14
-										end
-									elseif v752 == 14 then
-										if v753[9] + 1 <= v753[91] then
-											v753[60] = v753[9] + 1
-											v778 = v753[30][v753[9] + 1]
-
-											if v778[v767] == v753[18] then
-												v753[25] = v768.method
-												v753[74] = setmetatable
-												v777 = {}
-
-												if v769 == 2 then
-													v753[104] = 1
-												else
-													v753[104] = v753[25]
-												end
-
-												v777.method = v753[104]
-												v777.original_value = v768.og_value
-
-												if v769 == 4 then
-													v753[105] = ""
-													v752 = 16
-												elseif v769 == 3 then
-													v753[36] = v754[v778[v767]]
-
-													if v753[36] then
-														v753[105] = v753[36]
-														v752 = 16
-													else
-														v752 = 15
-													end
-												else
-													v752 = 15
-												end
-											else
-												v753[9] = v753[60]
-												v752 = 14
-											end
-										else
-											v753[111] = v753[55]
-											v752 = 17
-										end
-
-										v806 = v774
-									elseif v752 == 15 then
-										v753[17] = v769 ~= 3
-
-										if v753[17] then
-											v753[59] = v768.value
-											v753[105] = v753[59]
-										else
-											v753[105] = v753[17]
-										end
-
-										v752 = 16
-										v806 = v774
-									elseif v752 == 16 then
-										v777.value = v753[105]
-										v777.type = v769
-										v777.activated = v753[25] == 2
-										v777.element = v778
-										v777.key = v759[1]
-										v753[92] = v753[74](v777, v746)
-										v753[111] = v753[92]
-										v806 = v774
-										v752 = 17
-									elseif v752 == 17 then
-										v753[55] = v753[111]
-										v806 = v774
-										v752 = 13
-									else
-										if v752 ~= 18 then
-											break
-										end
-
-										v759 = { v759[1] }
-										v806 = v774
-										v752 = 4
-									end
-
-									v774 = v806
-								elseif v752 == 19 then
-									v779 = v740.groups
-									v752 = 20
-									v780 = nil
-									v781 = nil
-								elseif v752 == 20 then
-									local v806
-
-									if (type)(v779) == "table" or (type)(v779) == "userdata" then
-										local metatable = getmetatable(v779)
-
-										if type(metatable) == "table" and metatable.__iter then
-											v806, v780, v781 = metatable.__iter(v779)
-										elseif (type)(v779) == "table" then
-											v806 = next
-											v780 = v779
-											v781 = nil
-										else
-											v806 = v779
-										end
-									else
-										v806 = v779
-									end
-
-									local v807
-									v781, v807 = v806(v780, v781)
-
-									if v781 == nil then
-										v782 = v740.settings
-										v752 = 21
-										v783 = nil
-										v784 = nil
-									else
-										v792 = v807.tabs
-										v752 = 37
-										v793 = nil
-										v794 = nil
-									end
-
-									v779 = v806
-								elseif v752 == 21 then
-									local v806
-
-									if (type)(v782) == "table" or (type)(v782) == "userdata" then
-										local metatable = getmetatable(v782)
-
-										if type(metatable) == "table" and metatable.__iter then
-											v806, v783, v784 = metatable.__iter(v782)
-										elseif (type)(v782) == "table" then
-											v806 = next
-											v783 = v782
-											v784 = nil
-										else
-											v806 = v782
-										end
-									else
-										v806 = v782
-									end
-
-									local v807
-									v784, v807 = v806(v783, v784)
-
-									if v784 == nil then
-										local v808 = v754["keybinds_position"]
-
-										if v808 then
-											v750.Position = v751(0, v808[1], 0, v808[2])
-										end
-
-										local target_hud_position = v754.target_hud_position
-
-										if target_hud_position and getgenv()._juju_target_hud_apply_position then
-											getgenv()._juju_target_hud_apply_position(
-												target_hud_position[1],
-												target_hud_position[2]
-											)
-										end
-
-										local skins = v754.skins
-
-										if not skins then
-											v740.on_config_loaded:Fire()
-											break
-										end
-
-										if v745(skins) ~= "table" then
-											v740.on_config_loaded:Fire()
-											break
-										end
-
-										v748.skins = skins
-										v740.on_config_loaded:Fire()
-										break
-									end
-
-									v753[26] = v807.elements
-									v753[75] = 1 - 1
-									v753[27] = #v753[26] + 0
-									v753[49] = v753[75]
-									v782 = v806
-									v752 = 22
-								elseif v752 == 22 then
-									if 0 < 1 then
-										v753[12] = v753[49]
-										v752 = 23
-									else
-										v753[13] = v753[49]
-										v752 = 35
-									end
-								elseif v752 == 23 then
-									if v753[12] + 1 <= v753[27] then
-										v753[51] = v753[12]
-										v752 = 24
-									else
-										v753[103] = v753[12]
-										v752 = 36
-									end
-								elseif v752 == 24 then
-									v753[5] = v753[51] + 1
-									v785 = v753[26][v753[51] + 1]
-									local v806 = v785["slider_flag"]
-									local v807 = v785["toggle_flag"]
-									dropdown_flag = v785.dropdown_flag
-									v753[1] = v785.textbox_flag
-									v753[2] = v785.color_flag
-									v753[3] = v785.keybind_flag
-
-									if v806 then
-										v753[88] = v748[v806]
-										v753[4] = v754[v806]
-
-										if v753[4] ~= nil and v753[88] ~= v753[4] then
-											v785:set_slider(v753[4])
-										end
-									end
-
-									if v807 then
-										v753[86] = v748[v807]
-										local v808 = v754[v807]
-
-										if v808 == nil or v753[86] == v808 then
-											v752 = 25
-										else
-											v785:set_toggle(v808)
-											fn2(390078297)
-											v752 = dropdown_flag and 26 or 31
-										end
-									else
-										v752 = 25
-									end
-								elseif v752 == 25 then
-									v752 = dropdown_flag and 26 or 31
-								else
-									break
-								end
-							elseif v752 < 39 then
-								if v752 < 32 then
-									if v752 == 26 then
-										v789 = v754[dropdown_flag]
-
-										if v748[dropdown_flag] == v789 then
-											v752 = 31
-										elseif v789 then
-											v753[29] = v785.options
-											v786 = v789
-											v752 = 27
-											v787 = nil
-											v788 = nil
-										else
-											v752 = 29
-										end
-									elseif v752 == 27 then
-										local v806
-
-										if (type)(v786) == "table" or (type)(v786) == "userdata" then
-											local metatable = getmetatable(v786)
-
-											if type(metatable) == "table" and metatable.__iter then
-												v806, v787, v788 = metatable.__iter(v786)
-											elseif (type)(v786) == "table" then
-												v806 = next
-												v787 = v786
-												v788 = nil
-											else
-												v806 = v786
-											end
-										else
-											v806 = v786
-										end
-
-										local v807
-										v788, v807 = v806(v787, v788)
-
-										if v788 == nil then
-											v752 = 29
-										else
-											v753[79] = v788
-											v753[80] = v807
-											v753[83] = #v753[29] + 0
-											v753[14] = 0
-											v752 = 28
-										end
-
-										v786 = v806
-									elseif v752 == 28 then
-										if v753[14] + 1 <= v753[83] then
-											v753[82] = v753[14] + 1
-
-											if v753[29][v753[14] + 1] == v753[80] then
-												v753[109] = true
-
-												if not v753[109] then
-													v749(v789, v753[79])
-												end
-
-												v752 = 27
-											else
-												v753[14] = v753[82]
-												v752 = 28
-											end
-										else
-											v753[109] = false
-
-											if not v753[109] then
-												v749(v789, v753[79])
-											end
-
-											v752 = 27
-										end
-									elseif v752 == 29 then
-										v753[85] = v785.set_dropdown
-
-										if v789 and #v789 > 0 then
-											v753[114] = v789
-											v753[85](v785, v753[114])
-											fn2(390078297)
-											v752 = 31
-										else
-											v752 = 30
-										end
-									elseif v752 == 30 then
-										v753[28] = v785.requires_one
-
-										if v753[28] then
-											v753[84] = v785.dropdown_default
-											v753[114] = v753[84]
-										else
-											v753[114] = v753[28]
-										end
-
-										v753[85](v785, v753[114])
-										fn2(390078297)
-										v752 = 31
-									else
-										if v752 ~= 31 then
-											break
-										end
-
-										if v753[1] then
-											v753[81] = v748[v753[1]]
-											local v806 = v754[v753[1]]
-
-											if v806 ~= nil and v753[81] ~= v806 then
-												v785:set_textbox(v806)
-											end
-										end
-
-										if v753[2] then
-											v753[76] = v748[v753[2]]
-											local v806 = v754[v753[2]]
-
-											if v806 then
-												v753[78] = v744(v806[1], v806[2], v806[3])
-												v753[15] = v753[78]
-											else
-												v753[15] = nil
-											end
-
-											local transparency_flag = v785.transparency_flag
-											v753[77] = v748[transparency_flag]
-											v790 = v754[transparency_flag]
-
-											if v753[15] == nil or v753[76] == v753[15] then
-												v752 = 32
-											else
-												v785:set_colorpicker(v753[15])
-
-												if v790 == nil then
-													v752 = 34
-												else
-													v752 = 33
-												end
-											end
-										else
-											v752 = 34
-										end
-									end
-								elseif v752 == 32 then
-									v752 = v790 == nil and 34 or 33
-								elseif v752 == 33 then
-									if v753[77] ~= v790 then
-										v785:set_colorpicker_transparency(v790)
-									end
-
-									v752 = 34
-								elseif v752 == 34 then
-									if v753[3] then
-										v753[87] = v748[v753[3]]
-										v791[1] = v754[v753[3]]
-
-										if v791[1] ~= nil and v753[87] ~= v791[1] then
-											local v806 = v791
-
-											if not pcall(function(...)
-												v806[1] = Enum.UserInputType[v806[1]]
-											end) then
-												v791[1] = Enum["KeyCode"][v791[1]]
-											end
-
-											v785:set_key(v791[1])
-										end
-
-										v791 = { v791[1] }
-
-										if 0 < 1 then
-											v753[12] = v753[5]
-											v752 = 23
-										else
-											v753[13] = v753[5]
-											v752 = 35
-										end
-									else
-										v753[49] = v753[5]
-										v752 = 22
-									end
-								elseif v752 == 35 then
-									if v753[27] <= v753[13] + 1 then
-										v753[51] = v753[13]
-										v752 = 24
-									else
-										v753[103] = v753[13]
-										v752 = 36
-									end
-								elseif v752 == 36 then
-									local _ = v753[103] + 1
-									v752 = 21
-								elseif v752 == 37 then
-									local v806
-
-									if (type)(v792) == "table" or (type)(v792) == "userdata" then
-										local metatable = getmetatable(v792)
-
-										if type(metatable) == "table" and metatable.__iter then
-											v806, v793, v794 = metatable.__iter(v792)
-										elseif (type)(v792) == "table" then
-											v806 = next
-											v793 = v792
-											v794 = nil
-										else
-											v806 = v792
-										end
-									else
-										v806 = v792
-									end
-
-									local v807
-									v794, v807 = v806(v793, v794)
-
-									if v794 == nil then
-										v752 = 20
-									else
-										v795 = v807.sections
-										v752 = 38
-										v796 = nil
-										v797 = nil
-									end
-
-									v792 = v806
-								else
-									if v752 ~= 38 then
-										break
-									end
-
-									local v806
-
-									if (type)(v795) == "table" or (type)(v795) == "userdata" then
-										local metatable = getmetatable(v795)
-
-										if type(metatable) == "table" and metatable.__iter then
-											v806, v796, v797 = metatable.__iter(v795)
-										elseif (type)(v795) == "table" then
-											v806 = next
-											v796 = v795
-											v797 = nil
-										else
-											v806 = v795
-										end
-									else
-										v806 = v795
-									end
-
-									local v807
-									v797, v807 = v806(v796, v797)
-
-									if v797 == nil then
-										v752 = 37
-									else
-										v753[23] = v807.elements
-										v753[24] = #v753[23] + 0
-										v753[46] = 0
-										v752 = 39
-									end
-
-									v795 = v806
-								end
-							elseif v752 < 46 then
-								if v752 == 39 then
-									if 0 < 1 then
-										v753[47] = v753[46]
-										v752 = 40
-									else
-										v753[48] = v753[46]
-										v752 = 52
-									end
-								elseif v752 == 40 then
-									if v753[47] + 1 <= v753[24] then
-										v753[50] = v753[47]
-										v752 = 41
-									else
-										v752 = 38
-									end
-								elseif v752 == 41 then
-									v805 = v753[50] + 1
-									v798 = v753[23][v753[50] + 1]
-									local slider_flag = v798.slider_flag
-									local v806 = v798["toggle_flag"]
-									dropdown_flag2 = v798.dropdown_flag
-									textbox_flag = v798.textbox_flag
-									color_flag = v798.color_flag
-									keybind_flag = v798.keybind_flag
-
-									if slider_flag then
-										v753[70] = v748[slider_flag]
-										local v807 = v754[slider_flag]
-
-										if v807 ~= nil and v753[70] ~= v807 then
-											v798:set_slider(v807)
-										end
-									end
-
-									if v806 then
-										v753[61] = v748[v806]
-										local v807 = v754[v806]
-
-										if v807 == nil or v753[61] == v807 then
-											v752 = 42
-										else
-											v798:set_toggle(v807)
-											fn2(390078297)
-											v752 = dropdown_flag2 and 43 or 48
-										end
-									else
-										v752 = 42
-									end
-								elseif v752 == 42 then
-									v752 = dropdown_flag2 and 43 or 48
-								elseif v752 == 43 then
-									v802 = v754[dropdown_flag2]
-
-									if v748[dropdown_flag2] == v802 then
-										v752 = 48
-									elseif v802 then
-										v753[21] = v798["options"]
-										v799 = v802
-										v752 = 44
-										v800 = nil
-										v801 = nil
-									else
-										v752 = 46
-									end
-								elseif v752 == 44 then
-									local v806
-
-									if (type)(v799) == "table" or (type)(v799) == "userdata" then
-										local metatable = getmetatable(v799)
-
-										if type(metatable) == "table" and metatable.__iter then
-											v806, v800, v801 = metatable.__iter(v799)
-										elseif (type)(v799) == "table" then
-											v806 = next
-											v800 = v799
-											v801 = nil
-										else
-											v806 = v799
-										end
-									else
-										v806 = v799
-									end
-
-									local v807
-									v801, v807 = v806(v800, v801)
-
-									if v801 == nil then
-										v752 = 46
-									else
-										v753[65] = v801
-										v753[66] = v807
-										v753[68] = #v753[21] + 0
-										v753[11] = 0
-										v752 = 45
-									end
-
-									v799 = v806
-								else
-									if v752 ~= 45 then
-										break
-									end
-
-									if v753[11] + 1 <= v753[68] then
-										v753[64] = v753[11] + 1
-
-										if v753[21][v753[11] + 1] == v753[66] then
-											v753[110] = true
-
-											if not v753[110] then
-												v749(v802, v753[65])
-											end
-
-											v752 = 44
-										else
-											v753[11] = v753[64]
-											v752 = 45
-										end
-									else
-										v753[110] = false
-
-										if not v753[110] then
-											v749(v802, v753[65])
-										end
-
-										v752 = 44
-									end
-								end
-							elseif v752 == 46 then
-								v753[69] = v798.set_dropdown
-
-								if v802 and 0 < #v802 then
-									v753[113] = v802
-									v753[69](v798, v753[113])
-									fn2(390078297)
-									v752 = 48
-								else
-									v752 = 47
-								end
-							elseif v752 == 47 then
-								v753[22] = v798.requires_one
-
-								if v753[22] then
-									v753[67] = v798.dropdown_default
-									v753[113] = v753[67]
-								else
-									v753[113] = v753[22]
-								end
-
-								v753[69](v798, v753[113])
-								fn2(390078297)
-								v752 = 48
-							elseif v752 == 48 then
-								if textbox_flag then
-									v753[62] = v748[textbox_flag]
-									local v806 = v754[textbox_flag]
-
-									if v806 ~= nil and v753[62] ~= v806 then
-										v798:set_textbox(v806)
-									end
-								end
-
-								if color_flag then
-									v753[73] = v748[color_flag]
-									local v806 = v754[color_flag]
-
-									if v806 then
-										v753[72] = v744(v806[1], v806[2], v806[3])
-										v753[16] = v753[72]
-									else
-										v753[16] = nil
-									end
-
-									local transparency_flag = v798.transparency_flag
-									v753[71] = v748[transparency_flag]
-									v803 = v754[transparency_flag]
-
-									if v753[16] == nil or v753[73] == v753[16] then
-										v752 = 49
-									else
-										v798:set_colorpicker(v753[16])
-
-										if v803 == nil then
-											v752 = 51
-										else
-											v752 = 50
-										end
-									end
-								else
-									v752 = 51
-								end
-							elseif v752 == 49 then
-								v752 = v803 == nil and 51 or 50
-							elseif v752 == 50 then
-								if v753[71] ~= v803 then
-									v798:set_colorpicker_transparency(v803)
-								end
-
-								v752 = 51
-							elseif v752 == 51 then
-								if keybind_flag then
-									v753[63] = v748[keybind_flag]
-									v804[1] = v754[keybind_flag]
-
-									if v804[1] ~= nil and v753[63] ~= v804[1] then
-										local v806 = v804
-
-										if not pcall(function(...)
-											v806[1] = Enum.UserInputType[v806[1]]
-										end) then
-											v804[1] = Enum["KeyCode"][v804[1]]
-										end
-
-										v798:set_key(v804[1])
-									end
-
-									v804 = { v804[1] }
-
-									if 0 < 1 then
-										v753[47] = v805
-										v752 = 40
-									else
-										v753[48] = v805
-										v752 = 52
-									end
-								else
-									v753[46] = v805
-									v752 = 39
-								end
-							else
-								if v752 ~= 52 then
-									break
-								end
-
-								if v753[24] <= v753[48] + 1 then
-									v753[50] = v753[48]
-									v752 = 41
-								else
-									v752 = 38
-								end
+					local makeConfigs = (function()
+						return function(deps)
+							local service = {}
+							local root = deps.root or "Chroma"
+							local directory = root .. "/configs"
+							local busy = false
+							local maxBytes = 262144
+							local paletteKeys = {}
+							for _, key in {
+								"Chroma", "logo", "error", "build", "image", "border", "alert", "accent", "shadow",
+								"success", "dark_text", "section", "active_text", "inactive_text", "keybind_text", "background", "active_border",
+							} do paletteKeys["!" .. key .. "_color"] = true end
+							paletteKeys.custom_cursor_color = true
+							service.paletteKeys = table.freeze(paletteKeys)
+
+							local function finite(value, minimum, maximum)
+								return type(value) == "number" and value == value and value >= minimum and value <= maximum
 							end
-						end
-					end
-				end
+							function service.validName(value)
+								if type(value) ~= "string" then return nil, "Enter a config name." end
+								local name = value:match("^%s*(.-)%s*$")
+								if #name == 0 or #name > 64 or name:find('[%c<>:"/\\|?*]') or name:sub(-1) == "." then
+									return nil, "Use a name of 1–64 characters without path separators or filename punctuation."
+								end
+								local device = (name:match("^([^%.]+)") or name):upper()
+								if name == "." or name == ".." or device == "CON" or device == "PRN" or device == "AUX" or device == "NUL"
+									or device:match("^COM[1-9]$") or device:match("^LPT[1-9]$") then
+									return nil, "Choose a different config name."
+								end
+								return name
+							end
 
-				v3[45].load_config = v3[6]
+							local function validateUI(value)
+								if type(value) ~= "table" then return nil, "Missing UI appearance data." end
+								local clean = {palette = {}, preferences = {}}
+								if value.theme ~= nil then
+									if type(value.theme) ~= "string" or #value.theme > 128 then return nil, "Invalid UI theme name." end
+									clean.theme = value.theme
+								end
+								if value.preferences ~= nil and type(value.preferences) ~= "table" then return nil, "Invalid menu preferences." end
+								for _, key in {"notifications", "hideOnLoad", "customCursor", "keybindList"} do
+									local item = value.preferences and value.preferences[key]
+									if item ~= nil then
+										if type(item) ~= "boolean" then return nil, "Invalid menu preference: " .. key end
+										clean.preferences[key] = item
+									end
+								end
+								if value.palette ~= nil and type(value.palette) ~= "table" then return nil, "Invalid UI colors." end
+								for key, item in value.palette or {} do
+									if not paletteKeys[key] then continue end
+									if type(item) ~= "table" or type(item.rgb) ~= "table" then return nil, "Invalid UI color: " .. key end
+									local rgb = {}
+									for index = 1, 3 do
+										if not finite(item.rgb[index], 0, 1) then return nil, "Invalid RGB component: " .. key end
+										rgb[index] = item.rgb[index]
+									end
+									local alpha = item.transparency
+									if alpha ~= nil and not finite(alpha, 0, 1) then return nil, "Invalid UI transparency: " .. key end
+									clean.palette[key] = {rgb = rgb, transparency = alpha}
+								end
+								for key, length in {menuPosition = 4, keybindsPosition = 2} do
+									if value[key] == nil then continue end
+									if type(value[key]) ~= "table" then return nil, "Invalid UI position: " .. key end
+									local position = {}
+									for index = 1, length do
+										local bound = key == "menuPosition" and (index == 1 or index == 3) and 4 or 100000
+										if not finite(value[key][index], -bound, bound) then return nil, "Invalid UI position: " .. key end
+										position[index] = value[key][index]
+									end
+									clean[key] = position
+								end
+								return clean
+							end
+
+							function service.get_config_data(text)
+								if type(text) ~= "string" or #text > maxBytes then return nil, "The UI config is missing or too large." end
+								local ok, data = pcall(deps.decode, text)
+								if not ok or type(data) ~= "table" then return nil, "The UI config contains invalid JSON." end
+								if data.format ~= "Chroma.UIConfig" or data.version ~= 1 then
+									return nil, "This file is not a supported UI appearance config."
+								end
+								local ui, reason = validateUI(data.ui)
+								if not ui then return nil, reason end
+								return {format = "Chroma.UIConfig", version = 1, ui = ui,
+									date = type(data.date) == "string" and data.date or "",
+									author = (type(data.author) == "string" or type(data.author) == "number") and data.author or nil}
+							end
+
+							local function pathFor(rawName)
+								local name, reason = service.validName(rawName)
+								if not name then return nil, reason end
+								return directory .. "/" .. name .. ".cfg", name
+							end
+							function service.read(rawName)
+								local path, name = pathFor(rawName)
+								if not path then return nil, name end
+								local existsOk, exists = pcall(deps.files.isfile, path)
+								if not existsOk or not exists then return nil, "UI config not found: " .. name end
+								local ok, bytes = pcall(deps.files.readfile, path)
+								if not ok then return nil, "Could not read UI config: " .. name end
+								return service.get_config_data(bytes)
+							end
+							function service.list()
+								local result = {}
+								for _, name in deps.listNames() do
+									if service.read(name) then result[#result + 1] = name end
+								end
+								return result
+							end
+
+							local function writeVerified(path, bytes)
+								local ok = pcall(deps.files.writefile, path, bytes)
+								if not ok then return false end
+								local readOk, actual = pcall(deps.files.readfile, path)
+								return readOk and actual == bytes
+							end
+							local function removeIfPresent(path)
+								local ok, exists = pcall(deps.files.isfile, path)
+								if not ok then return false end
+								if not exists then return true end
+								if not pcall(deps.files.delfile, path) then return false end
+								local checkOk, remains = pcall(deps.files.isfile, path)
+								return checkOk and not remains
+							end
+							local function operation(callback)
+								if busy then return false, "A UI config operation is already running." end
+								busy = true
+								local ok, success, message = pcall(callback)
+								busy = false
+								if not ok then return false, "UI config operation failed: " .. tostring(success) end
+								return success, message
+							end
+
+							function service.save_config(rawName, overwrite)
+								return operation(function()
+									local path, name = pathFor(rawName)
+									if not path then return false, name end
+									for _, folder in {root, directory} do
+										if not deps.files.isfolder(folder) then deps.files.makefolder(folder) end
+									end
+									local old
+									if deps.files.isfile(path) then
+										if not overwrite then return false, "That name already exists. Select it and use Update." end
+										old = deps.files.readfile(path)
+										if not service.get_config_data(old) then return false, "Choose a new name to preserve this legacy or invalid config." end
+									end
+									local ui, reason = validateUI(deps.snapshot())
+									if not ui then return false, reason end
+									local bytes = deps.encode({format = "Chroma.UIConfig", version = 1, ui = ui,
+										date = deps.now(), author = deps.author()})
+									if not service.get_config_data(bytes) then return false, "Could not encode the UI appearance config." end
+									local staged = path .. ".tmp"
+									if not writeVerified(staged, bytes) then removeIfPresent(staged); return false, "Could not stage the UI config." end
+									if old and not writeVerified(path .. ".bak", old) then
+										removeIfPresent(staged)
+										return false, "Could not back up the existing UI config; it was left unchanged."
+									end
+									if not writeVerified(path, bytes) then
+										local restored = old and writeVerified(path, old) or (not old and removeIfPresent(path))
+										removeIfPresent(staged)
+										return false, restored and "Save failed; the previous state was restored." or "Save failed; recovery data remains in the backup."
+									end
+									removeIfPresent(staged)
+									return true, name
+								end)
+							end
+
+							function service.load_config(rawName)
+								return operation(function()
+									local data, reason = service.read(rawName)
+									if not data then return false, reason end
+									local previous, snapshotError = validateUI(deps.snapshot())
+									if not previous then return false, snapshotError end
+									local ok, applyError = pcall(deps.apply, data.ui)
+									if not ok then
+										local restored = pcall(deps.apply, previous)
+										return false, "Could not apply UI config: " .. tostring(applyError) .. (restored and " (appearance restored)" or " (restore also failed)")
+									end
+									return true, service.validName(rawName)
+								end)
+							end
+							function service.delete_config(rawName)
+								return operation(function()
+									local path, name = pathFor(rawName)
+									if not path then return false, name end
+									if not removeIfPresent(path) then return false, "Could not delete the UI config." end
+									local backupRemoved = removeIfPresent(path .. ".bak")
+									local stagedRemoved = removeIfPresent(path .. ".tmp")
+									if not backupRemoved or not stagedRemoved then return false, "Config removed, but a temporary or backup file could not be deleted." end
+									return true, name
+								end)
+							end
+							return service
+						end
+					end)()
+					local makeAppearanceAdapter = (function()
+						return function(context, allowedPalette)
+							local function controls()
+								local result = {}
+								local theme = context.getThemeSection()
+								if theme then
+									for _, element in theme.elements do
+										if allowedPalette[element.color_flag] then result[#result + 1] = element end
+									end
+								end
+								local preferences = context.getPreferencesSection()
+								if preferences then
+									for _, element in preferences.elements do
+										if element.color_flag == "custom_cursor_color" then result[#result + 1] = element end
+									end
+								end
+								return result
+							end
+							local function boolean(key, fallback)
+								local value = context.flags[key]
+								if type(value) == "boolean" then return value end
+								return fallback == true
+							end
+							local function snapshot()
+								local state = {theme = context.library.theme or "", palette = {}, preferences = {
+									notifications = boolean("!notifications", context.notifications()),
+									hideOnLoad = context.library.hide_on_load == true,
+									customCursor = boolean("custom_cursor", true),
+									keybindList = boolean("keybind_list", false),
+								}}
+								for _, element in controls() do
+									local color = context.flags[element.color_flag]
+									if typeof(color) == "Color3" then
+										state.palette[element.color_flag] = {rgb = {color.R, color.G, color.B},
+											transparency = context.flags[element.transparency_flag]}
+									end
+								end
+								local menu = context.getMenuPosition()
+								state.menuPosition = {menu.X.Scale, menu.X.Offset, menu.Y.Scale, menu.Y.Offset}
+								local binds = context.flags.keybinds_position
+								if type(binds) == "table" then state.keybindsPosition = {binds[1], binds[2]} end
+								return state
+							end
+							local preferenceFlags = {notifications = "!notifications", hideOnLoad = "!hide_on_load",
+								customCursor = "custom_cursor", keybindList = "keybind_list"}
+							local function apply(state)
+								for _, element in controls() do
+									local entry = state.palette[element.color_flag]
+									if not entry then continue end
+									element:set_colorpicker(context.color(entry.rgb[1], entry.rgb[2], entry.rgb[3]))
+									if entry.transparency ~= nil and element.transparency_flag then
+										element:set_colorpicker_transparency(entry.transparency)
+									end
+								end
+								local section = context.getPreferencesSection()
+								if section then
+									for _, element in section.elements do
+										for preference, flag in preferenceFlags do
+											local value = state.preferences[preference]
+											if value ~= nil and element.toggle_flag == flag then element:set_toggle(value) end
+										end
+									end
+								end
+								if state.preferences.hideOnLoad ~= nil then context.library.hide_on_load = state.preferences.hideOnLoad end
+								if state.menuPosition then context.setMenuPosition(state.menuPosition) end
+								if state.keybindsPosition then
+									context.flags.keybinds_position = table.clone(state.keybindsPosition)
+									context.keybindsFrame.Position = context.position(0, state.keybindsPosition[1], 0, state.keybindsPosition[2])
+								end
+								if state.theme ~= nil then context.library.theme = state.theme end
+								context.library.saved = true
+							end
+							return snapshot, apply
+						end
+					end)()
+					local library, flags = v3[45], v3[44]
+					local jsonService, newPosition = v3[96], v3[47]
+					local menuFrame, keybindsFrame = v3[99], v3[107]
+					local snapshot, apply
+					local configs = makeConfigs({
+						root = "Chroma",
+						files = {isfile = isfile, isfolder = isfolder, makefolder = makefolder,
+							readfile = readfile, writefile = writefile, delfile = delfile},
+						encode = function(value) return jsonService:JSONEncode(value) end,
+						decode = function(value) return jsonService:JSONDecode(value) end,
+						now = function() return os.date("!%Y-%m-%dT%H:%M:%SZ") end,
+						author = function() return tostring(game:GetService("Players").LocalPlayer.UserId) end,
+						listNames = function() return library._chromaStorage.listNames("configs", "cfg") end,
+						snapshot = function() return snapshot() end,
+						apply = function(value) return apply(value) end,
+					})
+					snapshot, apply = makeAppearanceAdapter({
+						library = library, flags = flags,
+						getThemeSection = function() return v34 end,
+						getPreferencesSection = function() return v3[109] end,
+						notifications = function() return v48 end,
+						color = Color3.new, position = newPosition, keybindsFrame = keybindsFrame,
+						getMenuPosition = function() return v46 end,
+						setMenuPosition = function(value)
+							v46 = newPosition(value[1], value[2], value[3], value[4])
+							menuFrame.Position = v46
+						end,
+					}, configs.paletteKeys)
+					library._uiConfigs = configs
+					library.save_config = configs.save_config
+					library.get_config_data = configs.get_config_data
+					library.load_config = configs.load_config
+					library.get_config_list = configs.list
+					v3[6] = configs.load_config
+				end
 
 				do
 					local v752 = v3[113]
@@ -23014,13 +22059,13 @@ while true do
 					v3[6] = {}
 					v3[3] = v3[407] + 2864044969
 					v3[5] = v3[3] % 4294967296 - v3[3] % 4294967296 % 1
-					v3[3] = v3[45].groups["misc."]:create_panel_section("configs", "config list", 1, false, true)
+					v3[3] = v3[45].groups["misc."]:create_panel_section("configs", "UI config list", 1, false, true)
 					v3[6].list = v3[3]
-					v3[3] = v3[45].groups["misc."]:create_section("configs", "config info", 2, 0.3, 0)
+					v3[3] = v3[45].groups["misc."]:create_section("configs", "UI config info", 2, 0.3, 0)
 					v3[6].info = v3[3]
 					v3[3] = v3[45].groups["misc."]:create_section(
 						"configs",
-						"config editor",
+						"UI config editor",
 						2,
 						0.7,
 						0.3
@@ -23052,7 +22097,7 @@ while true do
 					v3[6].name = v3[7]
 					v3[3] = v3[6].editor
 					v3[9] = {}
-					v3[9].name = "create config"
+					v3[9].name = "create UI config"
 					v3[1] = {}
 					v3[7] = {}
 					v3[7].fake = true
@@ -23061,7 +22106,7 @@ while true do
 					v3[6].create = v3[7]
 					v3[3] = v3[6].editor
 					v3[9] = {}
-					v3[9].name = "delete config"
+					v3[9].name = "delete UI config"
 					v3[1] = {}
 					v3[7] = {}
 					v3[7].confirmation = true
@@ -23071,7 +22116,7 @@ while true do
 					v3[6].delete = v3[7]
 					v3[3] = v3[6].editor
 					v3[9] = {}
-					v3[9]["name"] = "update config"
+					v3[9]["name"] = "update UI config"
 					v3[1] = {}
 					v3[7] = {}
 					v3[7].confirmation = true
@@ -23081,7 +22126,7 @@ while true do
 					v3[6].update = v3[7]
 					v3[3] = v3[6].editor
 					v3[9] = {}
-					v3[9].name = "load config"
+					v3[9].name = "load UI config"
 					v3[1] = {}
 					v3[7] = {}
 					v3[7].confirmation = true
@@ -23091,7 +22136,7 @@ while true do
 					v3[6].load = v3[7]
 					v3[3] = v3[6].editor
 					v3[9] = {}
-					v3[9].name = "refresh config list"
+					v3[9].name = "refresh UI config list"
 					v3[1] = {}
 					v3[7] = {}
 					v3[7].fake = true
@@ -23104,43 +22149,23 @@ while true do
 						local v889 = v3[6]
 						local v890 = v3[96]
 
-						v3[3] = function(...)
-							local v891 = "Chroma/configs/" .. (... or "AbbbbAzbbbbA12z") .. ".cfg"
-							local v892
-
-							if isfile(v891) then
-								v892 = v888.get_config_data(readfile(v891))
-							end
-
-							if v892 then
-								v889.name:set_visible(false)
-								v889.create:set_visible(false)
-								v889.load:set_visible(true)
-								v889.update:set_visible(true)
-								v889.delete:set_visible(true)
-								v889.refresh:set_visible(false)
-								v889.last_updated:set_visible(true)
-								v889.last_updated:set_info("Text", v892.date)
-								local author = v892.author
-
-								if author and tonumber(author) then
-									v889.author:set_visible(true)
-									v889.author:set_info("Text", tostring(author))
-								else
-									v889.author:set_visible(false)
-									v889.author:set_info("Text", "")
-								end
-							else
-								v889.name:set_visible(true)
-								v889.create:set_visible(true)
-								v889.load:set_visible(false)
-								v889.update:set_visible(false)
-								v889.delete:set_visible(false)
-								v889.author:set_visible(false)
-								v889.last_updated:set_visible(false)
-								v889.refresh:set_visible(true)
-							end
+						v3[3] = function(name)
+							local data = v888._uiConfigs.read(name)
+							local valid = data ~= nil
+							v889.name:set_visible(not valid)
+							v889.create:set_visible(not valid)
+							v889.load:set_visible(valid)
+							v889.update:set_visible(valid)
+							v889.delete:set_visible(valid)
+							v889.refresh:set_visible(not valid)
+							v889.last_updated:set_visible(valid)
+							v889.last_updated:set_info("Text", valid and data.date or "")
+							local author = valid and data.author or nil
+							local hasAuthor = author ~= nil and tonumber(author) ~= nil
+							v889.author:set_visible(hasAuthor)
+							v889.author:set_info("Text", hasAuthor and tostring(author) or "")
 						end
+						v888._updateUIConfigInfo = v3[3]
 					end
 
 					v3[43](v3[6].list.on_selection_change, v3[3])
@@ -23152,27 +22177,10 @@ while true do
 						local v894 = v3[303]
 
 						v3[3] = function(...)
-							local config_name = v891["!config_name"]
-
-							if not config_name then
-								return
-							end
-
-							tostring(config_name)
-
-							if #config_name <= 0 then
-								return
-							end
-
-							v892.save_config(config_name)
-							local list = v893.list
-							local config_names = {}
-							config_names["text"] = config_name
-							local v895 = {}
-							v895[1] = v894
-							config_names.icons = v895
-							list:add_item(config_names)
-							v892.new_notification("successfully created config " .. config_name, 1)
+							local ok, name = v892.save_config(v891["!config_name"])
+							if not ok then v892.new_notification(name, 3); return end
+							v893.list:add_item({text = name, icons = {v894}})
+							v892.new_notification("saved UI config " .. name, 1)
 						end
 					end
 
@@ -23186,39 +22194,17 @@ while true do
 
 						v3[3] = function(...)
 							local elements = v895.list.elements
-
-							for k, element in elements do
-								v895.list:remove_item(element.name, true)
-								elements[k] = nil
+							for index = #elements, 1, -1 do
+								v895.list:remove_item(elements[index].name, true, true)
+								elements[index] = nil
 							end
-
-							local get_config_list = v896.get_config_list()
-							local autoload = v896.autoload
-							local v899 = #get_config_list + 0
-							local v900 = 0
-
-							while v900 + 1 <= v899 do
-								local v901 = v900 + 1
-								local v902 = get_config_list[v900 + 1]
-								local list = v895.list
-								local add_item = list.add_item
-								local v903 = {}
-								v903.text = v902
-								local v904
-
-								if autoload == v902 then
-									v904 = {}
-									v904[1] = v897
-									v904[2] = v898
-								else
-									v904 = {}
-									v904[1] = v898
-								end
-
-								v903.icons = v904
-								add_item(list, v903)
-								v900 = v901
+							v895.list.selected = nil
+							for _, name in v896.get_config_list() do
+								local icons = v896.autoload == name and {v897, v898} or {v898}
+								v895.list:add_item({text = name, icons = icons})
 							end
+							v895.list:update_position()
+							v896._updateUIConfigInfo(nil)
 						end
 					end
 
@@ -23229,21 +22215,14 @@ while true do
 						local v900 = v3[45]
 
 						v3[3] = function(...)
-							local name2 = v899.list.selected.name
-
-							if not name2 then
-								return
-							end
-
-							tostring(name2)
-
-							if #name2 <= 0 then
-								return
-							end
-
-							v899.list:remove_item(name2)
-							delfile("Chroma/configs/" .. name2 .. ".cfg")
-							v900.new_notification("successfully deleted config " .. name2, 1)
+							local selected = v899.list.selected
+							if not selected then return end
+							local ok, name = v900._uiConfigs.delete_config(selected.name)
+							if not ok then v900.new_notification(name, 3); return end
+							v899.list:remove_item(name)
+							if v900.autoload == name then v900.autoload = nil; v900.saved = true end
+							v900._updateUIConfigInfo(nil)
+							v900.new_notification("deleted UI config " .. name, 1)
 						end
 					end
 
@@ -23254,20 +22233,12 @@ while true do
 						local v902 = v3[45]
 
 						v3[3] = function(...)
-							local v903 = v901.list.selected["name"]
-
-							if not v903 then
-								return
-							end
-
-							tostring(v903)
-
-							if 0 >= #v903 then
-								return
-							end
-
-							v902.save_config(v903)
-							v902.new_notification("successfully updated config " .. v903, 1)
+							local selected = v901.list.selected
+							if not selected then return end
+							local ok, name = v902.save_config(selected.name, true)
+							if not ok then v902.new_notification(name, 3); return end
+							v902._updateUIConfigInfo(name)
+							v902.new_notification("updated UI config " .. name, 1)
 						end
 					end
 
@@ -23278,20 +22249,11 @@ while true do
 						local v904 = v3[45]
 
 						v3[3] = function(...)
-							local name2 = v903.list.selected.name
-
-							if not name2 then
-								return
-							end
-
-							tostring(name2)
-
-							if 0 >= #name2 then
-								return
-							end
-
-							v904.load_config(name2)
-							v904.new_notification("successfully loaded config " .. name2, 1)
+							local selected = v903.list.selected
+							if not selected then return end
+							local ok, name = v904.load_config(selected.name)
+							if not ok then v904.new_notification(name, 3); return end
+							v904.new_notification("loaded UI config " .. name, 1)
 						end
 					end
 
@@ -127235,8 +126197,12 @@ while true do
 				character:WaitForChild("HumanoidRootPart", 10)
 				character:WaitForChild("Humanoid", 10)
 				task.wait(1.5)
-				v1141.load_config(v1142, true)
-				v1141.new_notification("autoloaded config " .. v1142, 1)
+				local ok, reason = v1141.load_config(v1142)
+				if ok then
+					v1141.new_notification("autoloaded UI config " .. v1142, 1)
+				else
+					v1141.new_notification(reason, 3)
+				end
 			end
 		end
 
