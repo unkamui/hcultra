@@ -19252,7 +19252,8 @@ while true do
 				                for _,b in ipairs(state.bindings)do
 				                    assert(type(b)=="table" and type(b.flag)=="string" and #b.flag<=512,"Invalid binding anchor")
 				                    assert(type(b.type)=="number" and b.type%1==0 and b.type>=1 and b.type<=4,"Invalid binding type")
-				                    assert(type(b.method)=="number" and b.method%1==0 and b.method>=1 and b.method<=4,"Invalid binding mode")
+				                    assert(type(b.method)=="number" and b.method%1==0 and b.method>=1 and b.method<=3,"Invalid binding mode")
+				                    assert(b.type~=4 or b.method==1,"Action buttons only support toggled press bindings")
 				                    assert(b.path==nil or(type(b.path)=="string" and #b.path<=2048),"Invalid binding path")
 				                    clean.bindings[#clean.bindings+1]={flag=b.flag,path=b.path,type=b.type,method=b.method,
 				                        key=codec.validate(b.key),value=codec.validate(b.value),original=codec.validate(b.original)}
@@ -19301,10 +19302,14 @@ while true do
 				            local kind=tostring(value.EnumType):gsub("^Enum%.","")
 				            return kind=="KeyCode"or kind=="UserInputType"
 				        end
+				        local function managedBinding(key,bind)
+				            return type(key)=="table" and type(bind)=="table" and bind.element==key
+				                and type(bind.type)=="number" and bind.type>=1 and bind.type<=4
+				        end
 				        function adapter.prepare(raw)
 				            local state=adapter.validate(raw)
 				            local controls,buttons=registry()
-				            local plan,bindPlan,missing={},{},{}
+				            local plan,bindPlan,missing,desiredBindings={},{},{},{}
 				            for flag,record in pairs(state.controls)do
 				                local entry=controls[flag]
 				                if not entry then missing[#missing+1]=flag;continue end
@@ -19332,6 +19337,8 @@ while true do
 				                if b.type==4 then element=buttons[(b.path or"").."|"..b.flag]
 				                elseif entry and entry.kind==field then element=entry.element end
 				                if not element then missing[#missing+1]=b.flag;continue end
+				                assert(not desiredBindings[element],"Duplicate binding for control: "..b.flag)
+				                desiredBindings[element]=true
 				                local key=codec.decode(b.key)
 				                assert(inputKey(key),"Invalid binding key")
 				                local value,original=codec.decode(b.value),codec.decode(b.original)
@@ -19352,8 +19359,16 @@ while true do
 				            return function()
 				            if state.bindings~=nil then
 				                local removed={}
-				                for key,bind in pairs(ctx.bindings)do if key~=1 then removed[#removed+1]={key,bind}end end
-				                for _,item in ipairs(removed)do ctx.bindingRemoved:Fire(item[2],item[1],true);ctx.bindings[item[1]]=nil end
+				                for key,bind in pairs(ctx.bindings)do
+				                    -- Native standalone action keys have numeric IDs and their own
+				                    -- on_key_change closures. They are not editable overrides and
+				                    -- must survive a profile with an empty override list.
+				                    if managedBinding(key,bind) then
+				                        if bind.type~=4 and bind.activated and type(bind.set_activated)=="function"then bind:set_activated(false)end
+				                        if not desiredBindings[key] then removed[#removed+1]={key,bind} end
+				                    end
+				                end
+				                for _,item in ipairs(removed)do ctx.bindings[item[1]]=nil;ctx.bindingRemoved:Fire(item[2],item[1],true)end
 				            end
 				            table.sort(plan,function(a,b)
 				                local x,y=a.entry.kind=="toggle"and 1 or 0,b.entry.kind=="toggle"and 1 or 0
@@ -19371,18 +19386,33 @@ while true do
 				            applyUI(state.ui)
 				            if state.menuKey~=nil and ctx.bindings[1]then ctx.bindings[1].key=menuKey end
 				            if state.bindings~=nil then
-				                for _,bind in ipairs(bindPlan)do
-				                    setmetatable(bind,ctx.bindingMeta)
-				                    ctx.bindings[bind.element]=bind
-				                    ctx.bindingAdded:Fire(bind,bind.element)
+				                for i,definition in ipairs(bindPlan)do
+				                    local element=definition.element
+				                    local existing=ctx.bindings[element]
+				                    local bind=managedBinding(element,existing)and existing or {}
+				                    local reused=bind==existing
+				                    for _,key in ipairs({"element","type","method","key","value","original_value","activated"})do bind[key]=definition[key]end
+				                    if not reused then setmetatable(bind,ctx.bindingMeta)end
+				                    ctx.bindings[element]=bind
+				                    bindPlan[i]=bind
+				                    if reused then
+				                        if ctx.refreshBinding then ctx.refreshBinding(bind,element)end
+				                    else ctx.bindingAdded:Fire(bind,element)end
 				                end
 				            end
 				            applyPlan(true)
 				            for _,bind in ipairs(bindPlan)do
 				                if bind.method==2 and bind.type~=4 then
-				                    local method=({[1]="set_dropdown",[2]="set_slider",[3]="set_toggle"})[bind.type]
-				                    local value=bind.type==3 and true or bind.value
-				                    bind.element[method](bind.element,value,true)
+				                    -- Method 2 is native "not held", not an Always toggle. Never
+				                    -- synthesize an action-button press while restoring it.
+				                    local down=ctx.inputDown and bind.key and ctx.inputDown(bind.key)or false
+				                    if type(bind.set_activated)=="function"then bind:set_activated(not down)
+				                    else
+				                        bind.activated=not down
+				                        local method=({[1]="set_dropdown",[2]="set_slider",[3]="set_toggle"})[bind.type]
+				                        local value=not down and(bind.type==3 and true or bind.value)or(bind.type==3 and false or bind.original_value)
+				                        bind.element[method](bind.element,value,true)
+				                    end
 				                end
 				            end
 				            ctx.library.saved=true
@@ -19421,7 +19451,34 @@ while true do
 				        getMenuPosition=function()return v46 end,
 				        setMenuPosition=function(value)v46=newPosition(value[1],value[2],value[3],value[4]);menuFrame.Position=v46 end},configs.paletteKeys)
 				    adapter = makeSettings({library=library,flags=flags,bindings=v3[98] or {},bindingMeta=v3[191],
-				        bindingAdded=v3[198],bindingRemoved=v3[273]},codec,snapshotUI,applyUI)
+				        bindingAdded=v3[198],bindingRemoved=v3[273],
+				        refreshBinding=function(bind,element)
+				            local drawings=v3[97][bind]
+				            if not drawings then return end
+				            local key=bind.key and bind.key.Name:lower() or "none"
+				            if bind.type==2 then
+				                drawings.text.Text="["..key.."] "..(element.name or "")
+				                local width=drawings.text.TextBounds.X+8
+				                drawings.frame.Size=newPosition(0,width,0,18)
+				                drawings.inside.Size=newPosition(0,width-2,0,16)
+				                if drawings.value then drawings.value.Text=v3[308](element,bind.value)end
+				            elseif drawings.value then
+				                drawings.value.Text="["..key.."]"
+				                local offset=drawings.value.TextBounds.X+4
+				                local row=drawings.text.tween_position or drawings.text.Position
+				                drawings.text.Position=newPosition(0,offset,0,row.Y.Offset)
+				                local width=offset+drawings.text.TextBounds.X+10
+				                drawings.frame.Size=newPosition(0,width,0,18)
+				                drawings.inside.Size=newPosition(0,width-2,0,16)
+				            end
+				            if library.keybinds_visible then library.refresh_keybinds_list()end
+				        end,
+				        inputDown=function(key)
+				            local kind=tostring(key.EnumType):gsub("^Enum%.","")
+				            if kind=="KeyCode"then return v3[69]:IsKeyDown(key)end
+				            if kind=="UserInputType"and key.Name:match("^MouseButton[123]$")then return v3[69]:IsMouseButtonPressed(key)end
+				            return false
+				        end},codec,snapshotUI,applyUI)
 				    library._configs, library._uiConfigs = configs, configs
 				    library._configSettings = adapter
 				    library.save_config,library.get_config_data,library.load_config,library.get_config_list = configs.save_config,configs.get_config_data,configs.load_config,configs.list
