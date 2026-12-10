@@ -18815,310 +18815,614 @@ while true do
 				v3[45].get_theme_list = v3[6]
 
 				do
-					local makeConfigs = (function()
-						return function(deps)
-							local service = {}
-							local root = deps.root or "Chroma"
-							local directory = root .. "/configs"
-							local busy = false
-							local maxBytes = 262144
-							local paletteKeys = {}
-							for _, key in {
-								"Chroma", "logo", "error", "build", "image", "border", "alert", "accent", "shadow",
-								"success", "dark_text", "section", "active_text", "inactive_text", "keybind_text", "background", "active_border",
-							} do paletteKeys["!" .. key .. "_color"] = true end
-							paletteKeys.custom_cursor_color = true
-							service.paletteKeys = table.freeze(paletteKeys)
+				    local makeConfigs = (function()
+				    return function(deps)
+				    	local service = {}
+				    	local root = deps.root or "Chroma"
+				    	local directory = root .. "/configs"
+				    	local busy = false
+				    	local maxBytes = 2097152
+				    	local paletteKeys = {}
+				    	for _, key in {
+				    		"Chroma", "logo", "error", "build", "image", "border", "alert", "accent", "shadow",
+				    		"success", "dark_text", "section", "active_text", "inactive_text", "keybind_text", "background", "active_border",
+				    	} do paletteKeys["!" .. key .. "_color"] = true end
+				    	paletteKeys.custom_cursor_color = true
+				    	service.paletteKeys = table.freeze(paletteKeys)
 
-							local function finite(value, minimum, maximum)
-								return type(value) == "number" and value == value and value >= minimum and value <= maximum
-							end
-							function service.validName(value)
-								if type(value) ~= "string" then return nil, "Enter a config name." end
-								local name = value:match("^%s*(.-)%s*$")
-								if #name == 0 or #name > 64 or name:find('[%c<>:"/\\|?*]') or name:sub(-1) == "." then
-									return nil, "Use a name of 1–64 characters without path separators or filename punctuation."
-								end
-								local device = (name:match("^([^%.]+)") or name):upper()
-								if name == "." or name == ".." or device == "CON" or device == "PRN" or device == "AUX" or device == "NUL"
-									or device:match("^COM[1-9]$") or device:match("^LPT[1-9]$") then
-									return nil, "Choose a different config name."
-								end
-								return name
-							end
+				    	local function finite(value, minimum, maximum)
+				    		return type(value) == "number" and value == value and value >= minimum and value <= maximum
+				    	end
+				    	function service.validName(value)
+				    		if type(value) ~= "string" then return nil, "Enter a config name." end
+				    		local name = value:match("^%s*(.-)%s*$")
+				    		if #name == 0 or #name > 64 or name:find('[%c<>:"/\\|?*]') or name:sub(-1) == "." then
+				    			return nil, "Use a name of 1–64 characters without path separators or filename punctuation."
+				    		end
+				    		local device = (name:match("^([^%.]+)") or name):upper()
+				    		if name == "." or name == ".." or device == "CON" or device == "PRN" or device == "AUX" or device == "NUL"
+				    			or device:match("^COM[1-9]$") or device:match("^LPT[1-9]$") then
+				    			return nil, "Choose a different config name."
+				    		end
+				    		return name
+				    	end
 
-							local function validateUI(value)
-								if type(value) ~= "table" then return nil, "Missing UI appearance data." end
-								local clean = {palette = {}, preferences = {}}
-								if value.theme ~= nil then
-									if type(value.theme) ~= "string" or #value.theme > 128 then return nil, "Invalid UI theme name." end
-									clean.theme = value.theme
-								end
-								if value.preferences ~= nil and type(value.preferences) ~= "table" then return nil, "Invalid menu preferences." end
-								for _, key in {"notifications", "hideOnLoad", "customCursor", "keybindList"} do
-									local item = value.preferences and value.preferences[key]
-									if item ~= nil then
-										if type(item) ~= "boolean" then return nil, "Invalid menu preference: " .. key end
-										clean.preferences[key] = item
-									end
-								end
-								if value.palette ~= nil and type(value.palette) ~= "table" then return nil, "Invalid UI colors." end
-								for key, item in value.palette or {} do
-									if not paletteKeys[key] then continue end
-									if type(item) ~= "table" or type(item.rgb) ~= "table" then return nil, "Invalid UI color: " .. key end
-									local rgb = {}
-									for index = 1, 3 do
-										if not finite(item.rgb[index], 0, 1) then return nil, "Invalid RGB component: " .. key end
-										rgb[index] = item.rgb[index]
-									end
-									local alpha = item.transparency
-									if alpha ~= nil and not finite(alpha, 0, 1) then return nil, "Invalid UI transparency: " .. key end
-									clean.palette[key] = {rgb = rgb, transparency = alpha}
-								end
-								for key, length in {menuPosition = 4, keybindsPosition = 2} do
-									if value[key] == nil then continue end
-									if type(value[key]) ~= "table" then return nil, "Invalid UI position: " .. key end
-									local position = {}
-									for index = 1, length do
-										local bound = key == "menuPosition" and (index == 1 or index == 3) and 4 or 100000
-										if not finite(value[key][index], -bound, bound) then return nil, "Invalid UI position: " .. key end
-										position[index] = value[key][index]
-									end
-									clean[key] = position
-								end
-								return clean
-							end
+				    	local function validateUI(value)
+				    		if type(value) ~= "table" then return nil, "Missing UI appearance data." end
+				    		local clean = {palette = {}, preferences = {}}
+				    		if value.theme ~= nil then
+				    			if type(value.theme) ~= "string" or #value.theme > 128 then return nil, "Invalid UI theme name." end
+				    			clean.theme = value.theme
+				    		end
+				    		if value.preferences ~= nil and type(value.preferences) ~= "table" then return nil, "Invalid menu preferences." end
+				    		for _, key in {"notifications", "hideOnLoad", "customCursor", "keybindList"} do
+				    			local item = value.preferences and value.preferences[key]
+				    			if item ~= nil then
+				    				if type(item) ~= "boolean" then return nil, "Invalid menu preference: " .. key end
+				    				clean.preferences[key] = item
+				    			end
+				    		end
+				    		if value.palette ~= nil and type(value.palette) ~= "table" then return nil, "Invalid UI colors." end
+				    		for key, item in value.palette or {} do
+				    			if not paletteKeys[key] then continue end
+				    			if type(item) ~= "table" or type(item.rgb) ~= "table" then return nil, "Invalid UI color: " .. key end
+				    			local rgb = {}
+				    			for index = 1, 3 do
+				    				if not finite(item.rgb[index], 0, 1) then return nil, "Invalid RGB component: " .. key end
+				    				rgb[index] = item.rgb[index]
+				    			end
+				    			local alpha = item.transparency
+				    			if alpha ~= nil and not finite(alpha, 0, 1) then return nil, "Invalid UI transparency: " .. key end
+				    			clean.palette[key] = {rgb = rgb, transparency = alpha}
+				    		end
+				    		for key, length in {menuPosition = 4, keybindsPosition = 2} do
+				    			if value[key] == nil then continue end
+				    			if type(value[key]) ~= "table" then return nil, "Invalid UI position: " .. key end
+				    			local position = {}
+				    			for index = 1, length do
+				    				local bound = key == "menuPosition" and (index == 1 or index == 3) and 4 or 100000
+				    				if not finite(value[key][index], -bound, bound) then return nil, "Invalid UI position: " .. key end
+				    				position[index] = value[key][index]
+				    			end
+				    			clean[key] = position
+				    		end
+				    		return clean
+				    	end
 
-							function service.get_config_data(text)
-								if type(text) ~= "string" or #text > maxBytes then return nil, "The UI config is missing or too large." end
-								local ok, data = pcall(deps.decode, text)
-								if not ok or type(data) ~= "table" then return nil, "The UI config contains invalid JSON." end
-								if data.format ~= "Chroma.UIConfig" or data.version ~= 1 then
-									return nil, "This file is not a supported UI appearance config."
-								end
-								local ui, reason = validateUI(data.ui)
-								if not ui then return nil, reason end
-								return {format = "Chroma.UIConfig", version = 1, ui = ui,
-									date = type(data.date) == "string" and data.date or "",
-									author = (type(data.author) == "string" or type(data.author) == "number") and data.author or nil}
-							end
+				    	local function validateState(value)
+				            if type(value) ~= "table" then return nil, "Missing settings." end
+				            local ui, reason = validateUI(value.ui)
+				            if not ui then return nil, reason end
+				            local ok, state = pcall(deps.validateState, value)
+				            if not ok then return nil, "Invalid settings: " .. tostring(state) end
+				            state.ui = ui
+				            return state
+				        end
+				        function service.get_config_data(text)
+				            if type(text) ~= "string" or #text > maxBytes then return nil, "Config is missing or too large." end
+				            local ok, data = pcall(deps.decode, text)
+				            if not ok or type(data) ~= "table" then return nil, "Config contains invalid JSON." end
+				            local state, reason, legacy
+				            if data.format == "Chroma.UIConfig" and data.version == 1 then
+				                state, reason = validateState({ui=data.ui})
+				                legacy = true
+				            elseif data.format == "Chroma.Config" and data.version == 2 then
+				                state, reason = validateState(data.state)
+				            else return nil, "Unsupported config format; the existing file was preserved." end
+				            if not state then return nil, reason end
+				            return {format=data.format,version=data.version,state=state,ui=state.ui,legacy=legacy,
+				                date=type(data.date)=="string" and data.date or "",
+				                author=(type(data.author)=="string" or type(data.author)=="number") and data.author or nil}
+				        end
 
-							local function pathFor(rawName)
-								local name, reason = service.validName(rawName)
-								if not name then return nil, reason end
-								return directory .. "/" .. name .. ".cfg", name
-							end
-							function service.read(rawName)
-								local path, name = pathFor(rawName)
-								if not path then return nil, name end
-								local existsOk, exists = pcall(deps.files.isfile, path)
-								if not existsOk or not exists then return nil, "UI config not found: " .. name end
-								local ok, bytes = pcall(deps.files.readfile, path)
-								if not ok then return nil, "Could not read UI config: " .. name end
-								return service.get_config_data(bytes)
-							end
-							function service.list()
-								local result = {}
-								for _, name in deps.listNames() do
-									if service.read(name) then result[#result + 1] = name end
-								end
-								return result
-							end
+				    	local function pathFor(rawName)
+				    		local name, reason = service.validName(rawName)
+				    		if not name then return nil, reason end
+				    		return directory .. "/" .. name .. ".cfg", name
+				    	end
+				    	function service.read(rawName)
+				    		local path, name = pathFor(rawName)
+				    		if not path then return nil, name end
+				    		local existsOk, exists = pcall(deps.files.isfile, path)
+				    		if not existsOk or not exists then return nil, "config not found: " .. name end
+				    		local ok, bytes = pcall(deps.files.readfile, path)
+				    		if not ok then return nil, "Could not read config: " .. name end
+				    		return service.get_config_data(bytes)
+				    	end
+				    	function service.list()
+				    		local result = {}
+				    		for _, name in deps.listNames() do
+				    			if service.read(name) then result[#result + 1] = name end
+				    		end
+				    		return result
+				    	end
 
-							local function writeVerified(path, bytes)
-								local ok = pcall(deps.files.writefile, path, bytes)
-								if not ok then return false end
-								local readOk, actual = pcall(deps.files.readfile, path)
-								return readOk and actual == bytes
-							end
-							local function removeIfPresent(path)
-								local ok, exists = pcall(deps.files.isfile, path)
-								if not ok then return false end
-								if not exists then return true end
-								if not pcall(deps.files.delfile, path) then return false end
-								local checkOk, remains = pcall(deps.files.isfile, path)
-								return checkOk and not remains
-							end
-							local function operation(callback)
-								if busy then return false, "A UI config operation is already running." end
-								busy = true
-								local ok, success, message = pcall(callback)
-								busy = false
-								if not ok then return false, "UI config operation failed: " .. tostring(success) end
-								return success, message
-							end
+				    	local function writeVerified(path, bytes)
+				    		local ok = pcall(deps.files.writefile, path, bytes)
+				    		if not ok then return false end
+				    		local readOk, actual = pcall(deps.files.readfile, path)
+				    		return readOk and actual == bytes
+				    	end
+				    	local function removeIfPresent(path)
+				    		local ok, exists = pcall(deps.files.isfile, path)
+				    		if not ok then return false end
+				    		if not exists then return true end
+				    		if not pcall(deps.files.delfile, path) then return false end
+				    		local checkOk, remains = pcall(deps.files.isfile, path)
+				    		return checkOk and not remains
+				    	end
+				    	local function operation(callback)
+				    		if busy then return false, "A config operation is already running." end
+				    		busy = true
+				    		local ok, success, message = pcall(callback)
+				    		busy = false
+				    		if not ok then return false, "config operation failed: " .. tostring(success) end
+				    		return success, message
+				    	end
 
-							function service.save_config(rawName, overwrite)
-								return operation(function()
-									local path, name = pathFor(rawName)
-									if not path then return false, name end
-									for _, folder in {root, directory} do
-										if not deps.files.isfolder(folder) then deps.files.makefolder(folder) end
-									end
-									local old
-									if deps.files.isfile(path) then
-										if not overwrite then return false, "That name already exists. Select it and use Update." end
-										old = deps.files.readfile(path)
-										if not service.get_config_data(old) then return false, "Choose a new name to preserve this legacy or invalid config." end
-									end
-									local ui, reason = validateUI(deps.snapshot())
-									if not ui then return false, reason end
-									local bytes = deps.encode({format = "Chroma.UIConfig", version = 1, ui = ui,
-										date = deps.now(), author = deps.author()})
-									if not service.get_config_data(bytes) then return false, "Could not encode the UI appearance config." end
-									local staged = path .. ".tmp"
-									if not writeVerified(staged, bytes) then removeIfPresent(staged); return false, "Could not stage the UI config." end
-									if old and not writeVerified(path .. ".bak", old) then
-										removeIfPresent(staged)
-										return false, "Could not back up the existing UI config; it was left unchanged."
-									end
-									if not writeVerified(path, bytes) then
-										local restored = old and writeVerified(path, old) or (not old and removeIfPresent(path))
-										removeIfPresent(staged)
-										return false, restored and "Save failed; the previous state was restored." or "Save failed; recovery data remains in the backup."
-									end
-									removeIfPresent(staged)
-									return true, name
-								end)
-							end
+				    	function service.save_config(rawName, overwrite)
+				    		return operation(function()
+				    			local path, name = pathFor(rawName)
+				    			if not path then return false, name end
+				    			for _, folder in {root, directory} do
+				    				if not deps.files.isfolder(folder) then deps.files.makefolder(folder) end
+				    			end
+				    			local old
+				    			if deps.files.isfile(path) then
+				    				if not overwrite then return false, "That name already exists. Select it and use Update." end
+				    				old = deps.files.readfile(path)
+				    				if not service.get_config_data(old) then return false, "Choose a new name to preserve this legacy or invalid config." end
+				    			end
+				    			local state, reason = validateState(deps.snapshot())
+				    			if not state then return false, reason end
+				    			if old then
+				                    local previous = service.get_config_data(old)
+				                    for _, field in {"controls","data"} do
+				                        for key, value in previous.state[field] or {} do
+				                            if state[field][key] == nil then state[field][key] = value end
+				                        end
+				                    end
+				                end
+				                local bytes = deps.encode({format = "Chroma.Config", version = 2, state = state,
+				    				date = deps.now(), author = deps.author()})
+				    			if not service.get_config_data(bytes) then return false, "Could not encode the settings config." end
+				    			local staged = path .. ".tmp"
+				    			if not writeVerified(staged, bytes) then removeIfPresent(staged); return false, "Could not stage the config." end
+				    			if old and not writeVerified(path .. ".bak", old) then
+				    				removeIfPresent(staged)
+				    				return false, "Could not back up the existing config; it was left unchanged."
+				    			end
+				    			if not writeVerified(path, bytes) then
+				    				local restored = old and writeVerified(path, old) or (not old and removeIfPresent(path))
+				    				removeIfPresent(staged)
+				    				return false, restored and "Save failed; the previous state was restored." or "Save failed; recovery data remains in the backup."
+				    			end
+				    			removeIfPresent(staged)
+				    			return true, name
+				    		end)
+				    	end
 
-							function service.load_config(rawName)
-								return operation(function()
-									local data, reason = service.read(rawName)
-									if not data then return false, reason end
-									local previous, snapshotError = validateUI(deps.snapshot())
-									if not previous then return false, snapshotError end
-									local ok, applyError = pcall(deps.apply, data.ui)
-									if not ok then
-										local restored = pcall(deps.apply, previous)
-										return false, "Could not apply UI config: " .. tostring(applyError) .. (restored and " (appearance restored)" or " (restore also failed)")
-									end
-									return true, service.validName(rawName)
-								end)
-							end
-							function service.delete_config(rawName)
-								return operation(function()
-									local path, name = pathFor(rawName)
-									if not path then return false, name end
-									if not removeIfPresent(path) then return false, "Could not delete the UI config." end
-									local backupRemoved = removeIfPresent(path .. ".bak")
-									local stagedRemoved = removeIfPresent(path .. ".tmp")
-									if not backupRemoved or not stagedRemoved then return false, "Config removed, but a temporary or backup file could not be deleted." end
-									return true, name
-								end)
-							end
-							return service
-						end
-					end)()
-					local makeAppearanceAdapter = (function()
-						return function(context, allowedPalette)
-							local function controls()
-								local result = {}
-								local theme = context.getThemeSection()
-								if theme then
-									for _, element in theme.elements do
-										if allowedPalette[element.color_flag] then result[#result + 1] = element end
-									end
-								end
-								local preferences = context.getPreferencesSection()
-								if preferences then
-									for _, element in preferences.elements do
-										if element.color_flag == "custom_cursor_color" then result[#result + 1] = element end
-									end
-								end
-								return result
-							end
-							local function boolean(key, fallback)
-								local value = context.flags[key]
-								if type(value) == "boolean" then return value end
-								return fallback == true
-							end
-							local function snapshot()
-								local state = {theme = context.library.theme or "", palette = {}, preferences = {
-									notifications = boolean("!notifications", context.notifications()),
-									hideOnLoad = context.library.hide_on_load == true,
-									customCursor = boolean("custom_cursor", true),
-									keybindList = boolean("keybind_list", false),
-								}}
-								for _, element in controls() do
-									local color = context.flags[element.color_flag]
-									if typeof(color) == "Color3" then
-										state.palette[element.color_flag] = {rgb = {color.R, color.G, color.B},
-											transparency = context.flags[element.transparency_flag]}
-									end
-								end
-								local menu = context.getMenuPosition()
-								state.menuPosition = {menu.X.Scale, menu.X.Offset, menu.Y.Scale, menu.Y.Offset}
-								local binds = context.flags.keybinds_position
-								if type(binds) == "table" then state.keybindsPosition = {binds[1], binds[2]} end
-								return state
-							end
-							local preferenceFlags = {notifications = "!notifications", hideOnLoad = "!hide_on_load",
-								customCursor = "custom_cursor", keybindList = "keybind_list"}
-							local function apply(state)
-								for _, element in controls() do
-									local entry = state.palette[element.color_flag]
-									if not entry then continue end
-									element:set_colorpicker(context.color(entry.rgb[1], entry.rgb[2], entry.rgb[3]))
-									if entry.transparency ~= nil and element.transparency_flag then
-										element:set_colorpicker_transparency(entry.transparency)
-									end
-								end
-								local section = context.getPreferencesSection()
-								if section then
-									for _, element in section.elements do
-										for preference, flag in preferenceFlags do
-											local value = state.preferences[preference]
-											if value ~= nil and element.toggle_flag == flag then element:set_toggle(value) end
-										end
-									end
-								end
-								if state.preferences.hideOnLoad ~= nil then context.library.hide_on_load = state.preferences.hideOnLoad end
-								if state.menuPosition then context.setMenuPosition(state.menuPosition) end
-								if state.keybindsPosition then
-									context.flags.keybinds_position = table.clone(state.keybindsPosition)
-									context.keybindsFrame.Position = context.position(0, state.keybindsPosition[1], 0, state.keybindsPosition[2])
-								end
-								if state.theme ~= nil then context.library.theme = state.theme end
-								context.library.saved = true
-							end
-							return snapshot, apply
-						end
-					end)()
-					local library, flags = v3[45], v3[44]
-					local jsonService, newPosition = v3[96], v3[47]
-					local menuFrame, keybindsFrame = v3[99], v3[107]
-					local snapshot, apply
-					local configs = makeConfigs({
-						root = "Chroma",
-						files = {isfile = isfile, isfolder = isfolder, makefolder = makefolder,
-							readfile = readfile, writefile = writefile, delfile = delfile},
-						encode = function(value) return jsonService:JSONEncode(value) end,
-						decode = function(value) return jsonService:JSONDecode(value) end,
-						now = function() return os.date("!%Y-%m-%dT%H:%M:%SZ") end,
-						author = function() return tostring(game:GetService("Players").LocalPlayer.UserId) end,
-						listNames = function() return library._chromaStorage.listNames("configs", "cfg") end,
-						snapshot = function() return snapshot() end,
-						apply = function(value) return apply(value) end,
-					})
-					snapshot, apply = makeAppearanceAdapter({
-						library = library, flags = flags,
-						getThemeSection = function() return v34 end,
-						getPreferencesSection = function() return v3[109] end,
-						notifications = function() return v48 end,
-						color = Color3.new, position = newPosition, keybindsFrame = keybindsFrame,
-						getMenuPosition = function() return v46 end,
-						setMenuPosition = function(value)
-							v46 = newPosition(value[1], value[2], value[3], value[4])
-							menuFrame.Position = v46
-						end,
-					}, configs.paletteKeys)
-					library._uiConfigs = configs
-					library.save_config = configs.save_config
-					library.get_config_data = configs.get_config_data
-					library.load_config = configs.load_config
-					library.get_config_list = configs.list
-					v3[6] = configs.load_config
+				    	function service.load_config(rawName)
+				    		return operation(function()
+				    			local data, reason = service.read(rawName)
+				    			if not data then return false, reason end
+				    			local prepared
+				                if deps.prepare then
+				                    local valid, result = pcall(deps.prepare, data.state)
+				                    if not valid then return false, "Cannot load config: " .. tostring(result) end
+				                    prepared = result
+				                else prepared = function() deps.apply(data.state) end end
+				                local captured = deps.snapshot()
+				                local previous, snapshotError = validateState(data.legacy and {ui=captured.ui} or captured)
+				    			if not previous then return false, snapshotError end
+				    			local ok, applyError = pcall(function() prepared(); if not data.legacy then deps.loaded() end end)
+				    			if not ok then
+				    				local restored = pcall(function() deps.apply(previous); if not data.legacy then deps.loaded() end end)
+				    				return false, "Could not apply config: " .. tostring(applyError) .. (restored and " (settings restored)" or " (restore also failed)")
+				    			end
+				    			return true, service.validName(rawName)
+				    		end)
+				    	end
+				    	function service.delete_config(rawName)
+				    		return operation(function()
+				    			local path, name = pathFor(rawName)
+				    			if not path then return false, name end
+				    			if not removeIfPresent(path) then return false, "Could not delete the config." end
+				    			local backupRemoved = removeIfPresent(path .. ".bak")
+				    			local stagedRemoved = removeIfPresent(path .. ".tmp")
+				    			if not backupRemoved or not stagedRemoved then return false, "Config removed, but a temporary or backup file could not be deleted." end
+				    			return true, name
+				    		end)
+				    	end
+				    	return service
+				    end
+				    end)()
+				    local makeAppearance = (function()
+				    return function(context, allowedPalette)
+				    	local function controls()
+				    		local result = {}
+				    		local theme = context.getThemeSection()
+				    		if theme then
+				    			for _, element in theme.elements do
+				    				if allowedPalette[element.color_flag] then result[#result + 1] = element end
+				    			end
+				    		end
+				    		local preferences = context.getPreferencesSection()
+				    		if preferences then
+				    			for _, element in preferences.elements do
+				    				if element.color_flag == "custom_cursor_color" then result[#result + 1] = element end
+				    			end
+				    		end
+				    		return result
+				    	end
+				    	local function boolean(key, fallback)
+				    		local value = context.flags[key]
+				    		if type(value) == "boolean" then return value end
+				    		return fallback == true
+				    	end
+				    	local function snapshot()
+				    		local state = {theme = context.library.theme or "", palette = {}, preferences = {
+				    			notifications = boolean("!notifications", context.notifications()),
+				    			hideOnLoad = context.library.hide_on_load == true,
+				    			customCursor = boolean("custom_cursor", true),
+				    			keybindList = boolean("keybind_list", false),
+				    		}}
+				    		for _, element in controls() do
+				    			local color = context.flags[element.color_flag]
+				    			if typeof(color) == "Color3" then
+				    				state.palette[element.color_flag] = {rgb = {color.R, color.G, color.B},
+				    					transparency = context.flags[element.transparency_flag]}
+				    			end
+				    		end
+				    		local menu = context.getMenuPosition()
+				    		state.menuPosition = {menu.X.Scale, menu.X.Offset, menu.Y.Scale, menu.Y.Offset}
+				    		local binds = context.flags.keybinds_position
+				    		if type(binds) == "table" then state.keybindsPosition = {binds[1], binds[2]} end
+				    		return state
+				    	end
+				    	local preferenceFlags = {notifications = "!notifications", hideOnLoad = "!hide_on_load",
+				    		customCursor = "custom_cursor", keybindList = "keybind_list"}
+				    	local function apply(state)
+				    		for _, element in controls() do
+				    			local entry = state.palette[element.color_flag]
+				    			if not entry then continue end
+				    			element:set_colorpicker(context.color(entry.rgb[1], entry.rgb[2], entry.rgb[3]))
+				    			if entry.transparency ~= nil and element.transparency_flag then
+				    				element:set_colorpicker_transparency(entry.transparency)
+				    			end
+				    		end
+				    		local section = context.getPreferencesSection()
+				    		if section then
+				    			for _, element in section.elements do
+				    				for preference, flag in preferenceFlags do
+				    					local value = state.preferences[preference]
+				    					if value ~= nil and element.toggle_flag == flag then element:set_toggle(value) end
+				    				end
+				    			end
+				    		end
+				    		if state.preferences.hideOnLoad ~= nil then context.library.hide_on_load = state.preferences.hideOnLoad end
+				    		if state.menuPosition then context.setMenuPosition(state.menuPosition) end
+				    		if state.keybindsPosition then
+				    			context.flags.keybinds_position = table.clone(state.keybindsPosition)
+				    			context.keybindsFrame.Position = context.position(0, state.keybindsPosition[1], 0, state.keybindsPosition[2])
+				    		end
+				    		if state.theme ~= nil then context.library.theme = state.theme end
+				    		context.library.saved = true
+				    	end
+				    	return snapshot, apply
+				    end
+				    end)()
+				    local makeCodec = (function()
+				    return function(ctx)
+				        local codec = {}
+				        local function finite(n) return type(n)=="number" and n==n and math.abs(n)<1e15 end
+				        local function tuple(values,count)
+				            assert(type(values)=="table" and #values==count,"Invalid datatype components")
+				            for key in pairs(values)do assert(type(key)=="number" and key%1==0 and key>=1 and key<=count,"Invalid datatype shape")end
+				            for i=1,count do assert(finite(values[i]),"Invalid numeric component") end
+				            return table.unpack(values,1,count)
+				        end
+				        function codec.encode(value)
+				            local seen,nodes={},0
+				            local function encode(v,depth)
+				                nodes+=1;assert(depth<=24 and nodes<=25000,"Setting is too deeply nested or too large")
+				                local kind=typeof(v)
+				                if v==nil then return {t="nil"}
+				                elseif kind=="boolean" then return {t="boolean",v=v}
+				                elseif kind=="number" then assert(finite(v),"Non-finite setting");return {t="number",v=v}
+				                elseif kind=="string" then assert(#v<=262144,"Setting string is too large");return {t="string",v=v}
+				                elseif kind=="Color3" then return {t="Color3",v={v.R,v.G,v.B}}
+				                elseif kind=="Vector2" then return {t="Vector2",v={v.X,v.Y}}
+				                elseif kind=="Vector3" then return {t="Vector3",v={v.X,v.Y,v.Z}}
+				                elseif kind=="UDim" then return {t="UDim",v={v.Scale,v.Offset}}
+				                elseif kind=="UDim2" then return {t="UDim2",v={v.X.Scale,v.X.Offset,v.Y.Scale,v.Y.Offset}}
+				                elseif kind=="CFrame" then return {t="CFrame",v={v:GetComponents()}}
+				                elseif kind=="EnumItem" then return {t="EnumItem",enum=tostring(v.EnumType):gsub("^Enum%.",""),v=v.Name}
+				                elseif kind=="table" then
+				                    assert(not seen[v],"Cyclic setting table");seen[v]=true
+				                    local result={t="table",v={}}
+				                    for key,item in pairs(v) do
+				                        assert(type(key)=="string" or (type(key)=="number" and finite(key)),"Unsupported setting table key")
+				                        result.v[#result.v+1]={k=encode(key,depth+1),v=encode(item,depth+1)}
+				                    end
+				                    table.sort(result.v,function(a,b)if a.k.t==b.k.t then return a.k.v<b.k.v end;return a.k.t<b.k.t end)
+				                    seen[v]=nil
+				                    return result
+				                end
+				                error("Runtime value cannot be saved: "..kind)
+				            end
+				            return encode(value,0)
+				        end
+				        function codec.decode(value)
+				            local nodes=0
+				            local function decode(v,depth)
+				                nodes+=1;assert(depth<=24 and nodes<=25000,"Setting is too deeply nested or too large")
+				                assert(type(v)=="table" and type(v.t)=="string","Invalid encoded setting")
+				                local kind=v.t
+				                if kind=="nil" then return nil
+				                elseif kind=="boolean" then assert(type(v.v)=="boolean","Invalid boolean");return v.v
+				                elseif kind=="number" then assert(finite(v.v),"Invalid number");return v.v
+				                elseif kind=="string" then assert(type(v.v)=="string" and #v.v<=262144,"Invalid string");return v.v
+				                elseif kind=="Color3" then
+				                    tuple(v.v,3);for _,n in ipairs(v.v)do assert(n>=0 and n<=1,"Invalid RGB value")end
+				                    return ctx.Color3.new(table.unpack(v.v))
+				                elseif kind=="Vector2" then return ctx.Vector2.new(tuple(v.v,2))
+				                elseif kind=="Vector3" then return ctx.Vector3.new(tuple(v.v,3))
+				                elseif kind=="UDim" then return ctx.UDim.new(tuple(v.v,2))
+				                elseif kind=="UDim2" then return ctx.UDim2.new(tuple(v.v,4))
+				                elseif kind=="CFrame" then return ctx.CFrame.new(tuple(v.v,12))
+				                elseif kind=="EnumItem" then
+				                    assert(type(v.enum)=="string" and #v.enum<=64 and v.enum:match("^%w+$") and type(v.v)=="string" and #v.v<=64 and v.v:match("^%w+$"),"Invalid enum")
+				                    local item=ctx.Enum[v.enum][v.v]
+				                    assert(typeof(item)=="EnumItem","Unknown enum value");return item
+				                elseif kind=="table" then
+				                    assert(type(v.v)=="table" and #v.v<=25000,"Invalid table")
+				                    for key in pairs(v.v)do assert(type(key)=="number" and key%1==0 and key>=1 and key<=#v.v,"Invalid table entry list")end
+				                    local result,keys={},{}
+				                    for _,entry in ipairs(v.v)do
+				                        assert(type(entry)=="table","Invalid table entry")
+				                        local key=decode(entry.k,depth+1)
+				                        assert(type(key)=="string" or (type(key)=="number" and finite(key)),"Invalid table key")
+				                        assert(not keys[key],"Duplicate table key");keys[key]=true
+				                        result[key]=decode(entry.v,depth+1)
+				                    end
+				                    return result
+				                end
+				                error("Unknown setting type: "..kind)
+				            end
+				            return decode(value,0)
+				        end
+				        function codec.validate(value) return codec.encode(codec.decode(value)) end
+				        return codec
+				    end
+				    end)()
+				    local makeSettings = (function()
+				    return function(ctx,codec,snapshotUI,applyUI)
+				        local adapter={}
+				        local fields={slider_flag={"slider","set_slider"},dropdown_flag={"dropdown","set_dropdown"},
+				            textbox_flag={"textbox","set_textbox"},color_flag={"color","set_colorpicker"},
+				            transparency_flag={"alpha","set_colorpicker_transparency"},keybind_flag={"key","set_key"},toggle_flag={"toggle","set_toggle"}}
+				        local structural={"groups","tabs","sections","elements","settings","panel_sections","panels"}
+				        local transient={["!config_name"]=true,["!addon_name"]=true,["!theme_name"]=true}
+				        local function registry()
+				            local controls,buttons,seen,all={},{},{},{}
+				            local function walk(node,path)
+				                if type(node)~="table" or seen[node] or node.fake==true then return end
+				                seen[node]=true
+				                for property,info in pairs(fields)do
+				                    local flag=node[property]
+				                    if type(flag)=="string" and not transient[flag] and type(node[info[2]])=="function" and not controls[flag]then
+				                        controls[flag]={kind=info[1],setter=info[2],element=node};all[node]=path
+				                    end
+				                end
+				                if type(node.on_clicked)=="table" and type(node.name)=="string"then buttons[path.."|"..node.name]=node;all[node]=path end
+				                for _,key in ipairs(structural)do
+				                    local list=node[key]
+				                    if type(list)=="table"then for id,child in pairs(list)do walk(child,path.."/"..key.."/"..tostring(id))end end
+				                end
+				            end
+				            walk(ctx.library,"library")
+				            return controls,buttons,all
+				        end
+				        local function bindingFlag(bind)
+				            local element=bind.element
+				            if type(element)~="table"then return nil end
+				            return element[({[1]="dropdown_flag",[2]="slider_flag",[3]="toggle_flag",[4]="name"})[bind.type]]
+				        end
+				        function adapter.validate(state)
+				            assert(type(state)=="table","Missing settings")
+				            local clean={ui=state.ui,controls={},data={},warnings={}}
+				            for _,name in ipairs({"controls","data"})do
+				                assert(state[name]==nil or type(state[name])=="table","Invalid "..name)
+				                local count=0
+				                for flag,entry in pairs(state[name]or{})do
+				                    count+=1;assert(count<=10000 and type(flag)=="string" and #flag<=512,"Invalid setting identifier")
+				                    if name=="controls"then
+				                        assert(type(entry)=="table" and type(entry.kind)=="string","Invalid control record")
+				                        local kinds={toggle=true,slider=true,dropdown=true,textbox=true,color=true,alpha=true,key=true}
+				                        assert(kinds[entry.kind],"Unsupported control kind")
+				                        clean.controls[flag]={kind=entry.kind,value=codec.validate(entry.value)}
+				                    else clean.data[flag]=codec.validate(entry)end
+				                end
+				            end
+				            if state.menuKey~=nil then clean.menuKey=codec.validate(state.menuKey)end
+				            if state.bindings~=nil then
+				                assert(type(state.bindings)=="table" and #state.bindings<=2000,"Invalid bindings")
+				                clean.bindings={}
+				                for _,b in ipairs(state.bindings)do
+				                    assert(type(b)=="table" and type(b.flag)=="string" and #b.flag<=512,"Invalid binding anchor")
+				                    assert(type(b.type)=="number" and b.type%1==0 and b.type>=1 and b.type<=4,"Invalid binding type")
+				                    assert(type(b.method)=="number" and b.method%1==0 and b.method>=1 and b.method<=4,"Invalid binding mode")
+				                    assert(b.path==nil or(type(b.path)=="string" and #b.path<=2048),"Invalid binding path")
+				                    clean.bindings[#clean.bindings+1]={flag=b.flag,path=b.path,type=b.type,method=b.method,
+				                        key=codec.validate(b.key),value=codec.validate(b.value),original=codec.validate(b.original)}
+				                end
+				            end
+				            return clean
+				        end
+				        function adapter.snapshot()
+				            local controls,_,paths=registry()
+				            local result={ui=snapshotUI(),controls={},data={},bindings={},warnings={}}
+				            for flag,entry in pairs(controls)do
+				                local raw=ctx.flags[flag]
+				                local bound=ctx.bindings[entry.element]
+				                if bound and bound.activated and bound.type~=4 then raw=bound.original_value end
+				                local ok,value=pcall(codec.encode,raw)
+				                assert(ok,"Cannot save control "..flag..": "..tostring(value))
+				                result.controls[flag]={kind=entry.kind,value=value}
+				            end
+				            for flag,value in pairs(ctx.flags)do
+				                if type(flag)=="string" and not controls[flag] and not transient[flag]then
+				                    local ok,encoded=pcall(codec.encode,value)
+				                    if ok then result.data[flag]=encoded else result.warnings[#result.warnings+1]=flag end
+				                end
+				            end
+				            for key,bind in pairs(ctx.bindings)do
+				                if key==1 then result.menuKey=codec.encode(bind.key)
+				                elseif type(bind)=="table"then
+				                    local flag=bindingFlag(bind)
+				                    if flag then result.bindings[#result.bindings+1]={flag=flag,path=paths[bind.element],type=bind.type,
+				                        method=bind.method or 1,key=codec.encode(bind.key),value=codec.encode(bind.value),original=codec.encode(bind.original_value)}end
+				                end
+				            end
+				            return result
+				        end
+				        local function equal(a,b,seen)
+				            if typeof(a)~=typeof(b)then return false end
+				            if type(a)~="table"then return a==b end
+				            seen=seen or{};if seen[a]==b then return true end;seen[a]=b
+				            for k,v in pairs(a)do if not equal(v,b[k],seen)then return false end end
+				            for k in pairs(b)do if a[k]==nil then return false end end
+				            return true
+				        end
+				        local function inputKey(value)
+				            return value==nil or(typeof(value)=="EnumItem"and(tostring(value.EnumType)=="Enum.KeyCode"or tostring(value.EnumType)=="Enum.UserInputType"))
+				        end
+				        function adapter.prepare(raw)
+				            local state=adapter.validate(raw)
+				            local controls,buttons=registry()
+				            local plan,bindPlan,missing={},{},{}
+				            for flag,record in pairs(state.controls)do
+				                local entry=controls[flag]
+				                if not entry then missing[#missing+1]=flag;continue end
+				                assert(entry.kind==record.kind,"Control changed type: "..flag)
+				                local value=codec.decode(record.value)
+				                local k=entry.kind
+				                assert((k=="toggle"and type(value)=="boolean")or(k=="slider"and type(value)=="number")
+				                    or(k=="alpha"and type(value)=="number"and value>=0 and value<=1)
+				                    or(k=="textbox"and type(value)=="string")or(k=="color"and typeof(value)=="Color3")
+				                    or(k=="key"and inputKey(value))
+				                    or(k=="dropdown"and(value==nil or value==false or type(value)=="table")),"Invalid control value: "..flag)
+				                if k=="slider"then
+				                    local minimum,maximum=entry.element.slider_min or entry.element.min,entry.element.slider_max or entry.element.max
+				                    assert(not minimum or value>=minimum,"Slider below minimum: "..flag)
+				                    assert(not maximum or value<=maximum,"Slider above maximum: "..flag)
+				                end
+				                plan[#plan+1]={flag=flag,entry=entry,value=value}
+				            end
+				            local menuKey=state.menuKey and codec.decode(state.menuKey)
+				            assert(state.menuKey==nil or inputKey(menuKey),"Invalid menu key")
+				            for _,b in ipairs(state.bindings or{})do
+				                local field=({[1]="dropdown",[2]="slider",[3]="toggle"})[b.type]
+				                local entry=controls[b.flag]
+				                local element
+				                if b.type==4 then element=buttons[(b.path or"").."|"..b.flag]
+				                elseif entry and entry.kind==field then element=entry.element end
+				                if not element then missing[#missing+1]=b.flag;continue end
+				                local key=codec.decode(b.key)
+				                assert(inputKey(key),"Invalid binding key")
+				                local value,original=codec.decode(b.value),codec.decode(b.original)
+				                if b.type==1 then assert((value==nil or value==false or type(value)=="table")and(original==nil or original==false or type(original)=="table"),"Invalid dropdown binding")
+				                elseif b.type==2 then
+				                    assert(type(value)=="number"and type(original)=="number","Invalid slider binding")
+				                    local minimum,maximum=element.slider_min or element.min,element.slider_max or element.max
+				                    assert((not minimum or value>=minimum)and(not maximum or value<=maximum),"Binding value outside slider range")
+				                elseif b.type==3 then assert(type(value)=="boolean"and type(original)=="boolean","Invalid toggle binding")end
+				                bindPlan[#bindPlan+1]={element=element,type=b.type,method=b.method,key=key,value=value,original_value=original,activated=b.method==2 and b.type~=4}
+				            end
+				            local extra={}
+				            for flag,value in pairs(state.data)do
+				                if not transient[flag] and not controls[flag]then extra[flag]={value=codec.decode(value)}end
+				            end
+				            -- Complete preflight precedes the first setter/event. Definitions are
+				            -- restored without synthesizing presses or executing button actions.
+				            return function()
+				            if state.bindings~=nil then
+				                local removed={}
+				                for key,bind in pairs(ctx.bindings)do if key~=1 then removed[#removed+1]={key,bind}end end
+				                for _,item in ipairs(removed)do ctx.bindingRemoved:Fire(item[2],item[1],true);ctx.bindings[item[1]]=nil end
+				            end
+				            table.sort(plan,function(a,b)
+				                local x,y=a.entry.kind=="toggle"and 1 or 0,b.entry.kind=="toggle"and 1 or 0
+				                return x==y and a.flag<b.flag or x<y
+				            end)
+				            for flag,item in pairs(extra)do ctx.flags[flag]=item.value end
+				            local function applyPlan(toggles)
+				                for _,item in ipairs(plan)do
+				                    if (item.entry.kind=="toggle")==toggles and not equal(ctx.flags[item.flag],item.value)then
+				                        item.entry.element[item.entry.setter](item.entry.element,item.value,true)
+				                    end
+				                end
+				            end
+				            applyPlan(false)
+				            applyUI(state.ui)
+				            if state.menuKey~=nil and ctx.bindings[1]then ctx.bindings[1].key=menuKey end
+				            if state.bindings~=nil then
+				                for _,bind in ipairs(bindPlan)do
+				                    setmetatable(bind,ctx.bindingMeta)
+				                    ctx.bindings[bind.element]=bind
+				                    ctx.bindingAdded:Fire(bind,bind.element)
+				                end
+				            end
+				            applyPlan(true)
+				            for _,bind in ipairs(bindPlan)do
+				                if bind.method==2 and bind.type~=4 then
+				                    local method=({[1]="set_dropdown",[2]="set_slider",[3]="set_toggle"})[bind.type]
+				                    local value=bind.type==3 and true or bind.value
+				                    bind.element[method](bind.element,value,true)
+				                end
+				            end
+				            ctx.library.saved=true
+				            adapter.lastMissing=missing
+				            end
+				        end
+				        function adapter.apply(raw)return adapter.prepare(raw)()end
+				        function adapter.loaded()if ctx.library.on_config_loaded then ctx.library.on_config_loaded:Fire()end end
+				        return adapter
+				    end
+				    end)()
+				    local library, flags, jsonService = v3[45], v3[44], v3[96]
+				    local menuFrame, keybindsFrame, newPosition = v3[99], v3[107], v3[47]
+				    local adapter
+				    local codec = makeCodec({Color3=Color3,Vector2=Vector2,Vector3=Vector3,UDim=UDim,UDim2=UDim2,CFrame=CFrame,Enum=Enum})
+				    local configs = makeConfigs({root="Chroma",
+				        files={isfile=isfile,isfolder=isfolder,makefolder=makefolder,readfile=readfile,writefile=writefile,delfile=delfile},
+				        encode=function(value)return jsonService:JSONEncode(value)end,
+				        decode=function(value)return jsonService:JSONDecode(value)end,
+				        now=function()return os.date("!%Y-%m-%dT%H:%M:%SZ")end,
+				        author=function()return tostring(game:GetService("Players").LocalPlayer.UserId)end,
+				        listNames=function()return library._chromaStorage.listNames("configs","cfg")end,
+				        snapshot=function()return adapter.snapshot()end,
+				        apply=function(value)return adapter.apply(value)end,
+				        prepare=function(value)return adapter.prepare(value)end,
+				        validateState=function(value)return adapter.validate(value)end,
+				        loaded=function()
+				            adapter.loaded()
+				            if adapter.lastMissing and #adapter.lastMissing>0 then
+				                pcall(library.new_notification,"Loaded config; "..#adapter.lastMissing.." settings need their controls/addons loaded.",3)
+				            end
+				        end})
+				    local snapshotUI, applyUI = makeAppearance({library=library,flags=flags,
+				        getThemeSection=function()return v34 end,getPreferencesSection=function()return v3[109]end,
+				        notifications=function()return v48 end,color=Color3.new,position=newPosition,keybindsFrame=keybindsFrame,
+				        getMenuPosition=function()return v46 end,
+				        setMenuPosition=function(value)v46=newPosition(value[1],value[2],value[3],value[4]);menuFrame.Position=v46 end},configs.paletteKeys)
+				    adapter = makeSettings({library=library,flags=flags,bindings=v3[98] or {},bindingMeta=v3[191],
+				        bindingAdded=v3[198],bindingRemoved=v3[273]},codec,snapshotUI,applyUI)
+				    library._configs, library._uiConfigs = configs, configs
+				    library._configSettings = adapter
+				    library.save_config,library.get_config_data,library.load_config,library.get_config_list = configs.save_config,configs.get_config_data,configs.load_config,configs.list
+				    v3[6] = configs.load_config
 				end
 
 				do
@@ -22059,13 +22363,13 @@ while true do
 					v3[6] = {}
 					v3[3] = v3[407] + 2864044969
 					v3[5] = v3[3] % 4294967296 - v3[3] % 4294967296 % 1
-					v3[3] = v3[45].groups["misc."]:create_panel_section("configs", "UI config list", 1, false, true)
+					v3[3] = v3[45].groups["misc."]:create_panel_section("configs", "config list", 1, false, true)
 					v3[6].list = v3[3]
-					v3[3] = v3[45].groups["misc."]:create_section("configs", "UI config info", 2, 0.3, 0)
+					v3[3] = v3[45].groups["misc."]:create_section("configs", "config info", 2, 0.3, 0)
 					v3[6].info = v3[3]
 					v3[3] = v3[45].groups["misc."]:create_section(
 						"configs",
-						"UI config editor",
+						"config editor",
 						2,
 						0.7,
 						0.3
@@ -22097,7 +22401,7 @@ while true do
 					v3[6].name = v3[7]
 					v3[3] = v3[6].editor
 					v3[9] = {}
-					v3[9].name = "create UI config"
+					v3[9].name = "create config"
 					v3[1] = {}
 					v3[7] = {}
 					v3[7].fake = true
@@ -22106,7 +22410,7 @@ while true do
 					v3[6].create = v3[7]
 					v3[3] = v3[6].editor
 					v3[9] = {}
-					v3[9].name = "delete UI config"
+					v3[9].name = "delete config"
 					v3[1] = {}
 					v3[7] = {}
 					v3[7].confirmation = true
@@ -22116,7 +22420,7 @@ while true do
 					v3[6].delete = v3[7]
 					v3[3] = v3[6].editor
 					v3[9] = {}
-					v3[9]["name"] = "update UI config"
+					v3[9]["name"] = "update config"
 					v3[1] = {}
 					v3[7] = {}
 					v3[7].confirmation = true
@@ -22126,7 +22430,7 @@ while true do
 					v3[6].update = v3[7]
 					v3[3] = v3[6].editor
 					v3[9] = {}
-					v3[9].name = "load UI config"
+					v3[9].name = "load config"
 					v3[1] = {}
 					v3[7] = {}
 					v3[7].confirmation = true
@@ -22136,7 +22440,7 @@ while true do
 					v3[6].load = v3[7]
 					v3[3] = v3[6].editor
 					v3[9] = {}
-					v3[9].name = "refresh UI config list"
+					v3[9].name = "refresh config list"
 					v3[1] = {}
 					v3[7] = {}
 					v3[7].fake = true
@@ -22180,7 +22484,7 @@ while true do
 							local ok, name = v892.save_config(v891["!config_name"])
 							if not ok then v892.new_notification(name, 3); return end
 							v893.list:add_item({text = name, icons = {v894}})
-							v892.new_notification("saved UI config " .. name, 1)
+							v892.new_notification("saved config " .. name, 1)
 						end
 					end
 
@@ -22222,7 +22526,7 @@ while true do
 							v899.list:remove_item(name)
 							if v900.autoload == name then v900.autoload = nil; v900.saved = true end
 							v900._updateUIConfigInfo(nil)
-							v900.new_notification("deleted UI config " .. name, 1)
+							v900.new_notification("deleted config " .. name, 1)
 						end
 					end
 
@@ -22238,7 +22542,7 @@ while true do
 							local ok, name = v902.save_config(selected.name, true)
 							if not ok then v902.new_notification(name, 3); return end
 							v902._updateUIConfigInfo(name)
-							v902.new_notification("updated UI config " .. name, 1)
+							v902.new_notification("updated config " .. name, 1)
 						end
 					end
 
@@ -22253,7 +22557,7 @@ while true do
 							if not selected then return end
 							local ok, name = v904.load_config(selected.name)
 							if not ok then v904.new_notification(name, 3); return end
-							v904.new_notification("loaded UI config " .. name, 1)
+							v904.new_notification("loaded config " .. name, 1)
 						end
 					end
 
@@ -126199,7 +126503,7 @@ while true do
 				task.wait(1.5)
 				local ok, reason = v1141.load_config(v1142)
 				if ok then
-					v1141.new_notification("autoloaded UI config " .. v1142, 1)
+					v1141.new_notification("autoloaded config " .. v1142, 1)
 				else
 					v1141.new_notification(reason, 3)
 				end
