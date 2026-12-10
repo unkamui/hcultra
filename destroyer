@@ -19296,7 +19296,10 @@ while true do
 				            return true
 				        end
 				        local function inputKey(value)
-				            return value==nil or(typeof(value)=="EnumItem"and(tostring(value.EnumType)=="Enum.KeyCode"or tostring(value.EnumType)=="Enum.UserInputType"))
+				            if value==nil then return true end
+				            if typeof(value)~="EnumItem"then return false end
+				            local kind=tostring(value.EnumType):gsub("^Enum%.","")
+				            return kind=="KeyCode"or kind=="UserInputType"
 				        end
 				        function adapter.prepare(raw)
 				            local state=adapter.validate(raw)
@@ -19310,7 +19313,7 @@ while true do
 				                local k=entry.kind
 				                assert((k=="toggle"and type(value)=="boolean")or(k=="slider"and type(value)=="number")
 				                    or(k=="alpha"and type(value)=="number"and value>=0 and value<=1)
-				                    or(k=="textbox"and type(value)=="string")or(k=="color"and typeof(value)=="Color3")
+				                    or(k=="textbox"and(value==nil or type(value)=="string" or type(value)=="number"))or(k=="color"and typeof(value)=="Color3")
 				                    or(k=="key"and inputKey(value))
 				                    or(k=="dropdown"and(value==nil or value==false or type(value)=="table")),"Invalid control value: "..flag)
 				                if k=="slider"then
